@@ -1039,6 +1039,55 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
     await _notify(fundId);
   }
 
+  SharePayment? findPayment(String fundId, String paymentId) {
+    final list = _payments[fundId];
+    if (list == null) return null;
+    for (final p in list) {
+      if (p.id == paymentId) return p;
+    }
+    return null;
+  }
+
+  Future<void> markPaymentCovered({
+    required String fundId,
+    required String paymentId,
+    required PaymentStatus status,
+    required String source,
+    required String auditAction,
+    String? reference,
+  }) async {
+    final list = _payments[fundId]!;
+    final idx = list.indexWhere((p) => p.id == paymentId);
+    if (idx == -1) throw StateError('Payment not found.');
+    final current = list[idx];
+    list[idx] = SharePayment(
+      id: current.id,
+      fundId: current.fundId,
+      cycleId: current.cycleId,
+      shareId: current.shareId,
+      membershipId: current.membershipId,
+      memberName: current.memberName,
+      memberUserId: current.memberUserId,
+      isGuest: current.isGuest,
+      status: status,
+      source: source,
+      reference: reference ?? current.reference,
+      confirmedAt: DateTime.now(),
+    );
+    _audit[fundId]!.insert(
+      0,
+      AuditEntry(
+        id: _nextId('audit'),
+        fundId: fundId,
+        action: auditAction,
+        createdAt: DateTime.now(),
+        actorName: current.memberName,
+        summary: source == 'deposit' ? 'covered by deposit' : 'covered by guarantor',
+      ),
+    );
+    await _notify(fundId);
+  }
+
   void dispose() {
     for (final c in _controllers.values) {
       c.close();

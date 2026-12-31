@@ -2,21 +2,28 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:mandli/data/repositories/ledger_repository.dart';
+import 'package:mandli/data/repositories/protection_repository.dart';
 import 'package:mandli/domain/models/ledger.dart';
+import 'package:mandli/domain/models/protection.dart';
 
 class FundLedgerViewModel extends ChangeNotifier {
   FundLedgerViewModel({
     required this._ledgerRepository,
+    required this._protectionRepository,
     required this.fundId,
   });
 
   final LedgerRepository _ledgerRepository;
+  final ProtectionRepository _protectionRepository;
   final String fundId;
 
   StreamSubscription<FundLedgerSnapshot>? _subscription;
 
   FundLedgerSnapshot? _snapshot;
   FundLedgerSnapshot? get snapshot => _snapshot;
+
+  List<SecurityDeposit> _deposits = const [];
+  List<SecurityDeposit> get deposits => _deposits;
 
   bool _isLoading = true;
   bool get isLoading => _isLoading;
@@ -34,8 +41,11 @@ class FundLedgerViewModel extends ChangeNotifier {
     notifyListeners();
 
     _subscription = _ledgerRepository.watchFundLedger(fundId).listen(
-      (data) {
+      (data) async {
         _snapshot = data;
+        try {
+          _deposits = await _protectionRepository.listDeposits(fundId);
+        } catch (_) {}
         _isLoading = false;
         _errorMessage = null;
         notifyListeners();
@@ -121,6 +131,36 @@ class FundLedgerViewModel extends ChangeNotifier {
         cycleId: cycleId,
       ),
     );
+  }
+
+  Future<bool> coverWithDeposit(String paymentId) async {
+    return _runAction(() async {
+      await _protectionRepository.coverWithDeposit(
+        fundId: fundId,
+        paymentId: paymentId,
+      );
+      _deposits = await _protectionRepository.listDeposits(fundId);
+    });
+  }
+
+  Future<bool> coverWithGuarantor(String paymentId) async {
+    return _runAction(() async {
+      await _protectionRepository.coverWithGuarantor(
+        fundId: fundId,
+        paymentId: paymentId,
+      );
+      _deposits = await _protectionRepository.listDeposits(fundId);
+    });
+  }
+
+  Future<bool> returnDeposit(String depositId) async {
+    return _runAction(() async {
+      await _protectionRepository.returnDeposit(
+        fundId: fundId,
+        depositId: depositId,
+      );
+      _deposits = await _protectionRepository.listDeposits(fundId);
+    });
   }
 
   Future<bool> _runAction(Future<void> Function() action) async {

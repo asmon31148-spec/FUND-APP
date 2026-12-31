@@ -66,7 +66,10 @@ class _FundShellViewState extends State<FundShellView> {
                 return switch (_tabIndex) {
                   0 => RingTabView(viewModel: vm),
                   1 => PeopleTabView(viewModel: vm),
-                  2 => LedgerTabView(entries: snapshot.auditEntries),
+                  2 => LedgerTabView(
+                      entries: snapshot.auditEntries,
+                      deposits: vm.deposits,
+                    ),
                   3 => DrawTabView(viewModel: vm),
                   _ => _RulesTabView(fund: snapshot.detail.fund),
                 };

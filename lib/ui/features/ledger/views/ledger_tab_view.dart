@@ -1,13 +1,20 @@
 import 'package:mandli/domain/models/ledger.dart';
+import 'package:mandli/domain/models/protection.dart';
 import 'package:mandli/ui/core/theme/mandli_colors.dart';
 import 'package:mandli/ui/core/theme/mandli_theme.dart';
+import 'package:mandli/ui/core/utils/currency_format.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Page 7 Ledger screen: append-only history of confirmations, reversals, draws, rules.
+/// Page 7 Ledger screen: append-only history + separate security deposit ledger.
 class LedgerTabView extends StatelessWidget {
-  const LedgerTabView({super.key, required this.entries});
+  const LedgerTabView({
+    super.key,
+    required this.entries,
+    this.deposits = const [],
+  });
 
   final List<AuditEntry> entries;
+  final List<SecurityDeposit> deposits;
 
   @override
   Widget build(BuildContext context) {
@@ -20,11 +27,55 @@ class LedgerTabView extends StatelessWidget {
       );
     }
 
+    final heldCount =
+        deposits.where((d) => d.state == DepositState.held).length;
+    final heldTotalPaise = deposits
+        .where((d) => d.state == DepositState.held)
+        .fold<int>(0, (sum, d) => sum + d.amountPaise);
+
     return ListView.separated(
-      itemCount: entries.length,
+      itemCount: entries.length + (deposits.isNotEmpty ? 1 : 0),
       separatorBuilder: (_, _) => const Divider(),
       itemBuilder: (context, index) {
-        final entry = entries[index];
+        if (deposits.isNotEmpty && index == 0) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.shield_outlined,
+                  size: 22,
+                  color: MandliColors.plum,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Security deposits (separate ledger)',
+                        style: MandliTheme.bodyStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        '$heldCount of ${deposits.length} held · '
+                        '${formatRupeesFromPaise(heldTotalPaise)}',
+                        style: MandliTheme.bodyStyle(
+                          fontSize: 14,
+                          color: MandliColors.mutedText,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        final entry = entries[deposits.isNotEmpty ? index - 1 : index];
         final (IconData icon, Color color, String title) = _describe(entry);
         final subtitleParts = <String>[
           if (entry.actorName != null) entry.actorName!,
@@ -114,6 +165,21 @@ class LedgerTabView extends StatelessWidget {
           Icons.check_circle_rounded,
           MandliColors.jade,
           'Payout acknowledged',
+        ),
+      'payment_covered_deposit' => (
+          Icons.shield_rounded,
+          MandliColors.amber,
+          'Covered by deposit',
+        ),
+      'payment_covered_guarantor' => (
+          Icons.verified_user_rounded,
+          MandliColors.plum,
+          'Covered by guarantor',
+        ),
+      'deposit_returned' => (
+          Icons.assignment_return_rounded,
+          MandliColors.jade,
+          'Deposit returned',
         ),
       _ => (
           Icons.receipt_long_rounded,

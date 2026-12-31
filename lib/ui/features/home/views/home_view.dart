@@ -1,11 +1,13 @@
 import 'package:mandli/data/repositories/fund_repository.dart';
 import 'package:mandli/data/repositories/ledger_repository.dart';
+import 'package:mandli/data/repositories/protection_repository.dart';
 import 'package:mandli/domain/models/fund.dart';
 import 'package:mandli/ui/core/theme/mandli_colors.dart';
 import 'package:mandli/ui/core/theme/mandli_theme.dart';
 import 'package:mandli/ui/core/utils/currency_format.dart';
 import 'package:mandli/ui/core/widgets/mandli_pill_button.dart';
 import 'package:mandli/ui/core/widgets/mandli_ring.dart';
+import 'package:mandli/ui/features/alerts/views/alerts_view.dart';
 import 'package:mandli/ui/features/auth/view_models/auth_view_model.dart';
 import 'package:mandli/ui/features/funds/view_models/fund_list_view_model.dart';
 import 'package:mandli/ui/features/funds/view_models/fund_lobby_view_model.dart';
@@ -23,11 +25,13 @@ class HomeView extends StatefulWidget {
     required this.authViewModel,
     required this.fundRepository,
     required this.ledgerRepository,
+    required this.protectionRepository,
   });
 
   final AuthViewModel authViewModel;
   final FundRepository fundRepository;
   final LedgerRepository ledgerRepository;
+  final ProtectionRepository protectionRepository;
 
   @override
   State<HomeView> createState() => _HomeViewState();
@@ -75,6 +79,7 @@ class _HomeViewState extends State<HomeView> {
     if (fund.isLocked) {
       final ledgerVm = FundLedgerViewModel(
         ledgerRepository: widget.ledgerRepository,
+        protectionRepository: widget.protectionRepository,
         fundId: fund.id,
       );
       await Navigator.of(context).push<void>(
@@ -165,6 +170,23 @@ class _HomeViewState extends State<HomeView> {
                                 ],
                               ),
                             ),
+                          ),
+                          IconButton(
+                            tooltip: 'Alerts',
+                            icon: const Icon(
+                              Icons.notifications_none_rounded,
+                              color: MandliColors.plum,
+                            ),
+                            onPressed: () {
+                              Navigator.of(context).push<void>(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => AlertsView(
+                                    protectionRepository:
+                                        widget.protectionRepository,
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                           IconButton(
                             tooltip: 'Sign out',

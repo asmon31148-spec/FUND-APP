@@ -1,6 +1,7 @@
 import 'package:mandli/data/repositories/auth_repository.dart';
 import 'package:mandli/data/repositories/fund_repository.dart';
 import 'package:mandli/data/repositories/ledger_repository.dart';
+import 'package:mandli/data/repositories/protection_repository.dart';
 import 'package:mandli/data/services/supabase_config.dart';
 import 'package:mandli/ui/core/theme/mandli_theme.dart';
 import 'package:mandli/ui/features/auth/view_models/auth_view_model.dart';
@@ -17,6 +18,7 @@ Future<void> main() async {
   late final AuthRepository authRepository;
   late final FundRepository fundRepository;
   late final LedgerRepository ledgerRepository;
+  late final ProtectionRepository protectionRepository;
 
   if (SupabaseConfig.isConfigured) {
     await Supabase.initialize(
@@ -26,6 +28,8 @@ Future<void> main() async {
     authRepository = SupabaseAuthRepository();
     fundRepository = SupabaseFundRepository();
     ledgerRepository = SupabaseLedgerRepository(fundRepository: fundRepository);
+    protectionRepository =
+        SupabaseProtectionRepository(fundRepository: fundRepository);
   } else {
     final prefs = await SharedPreferences.getInstance();
     authRepository = LocalPreviewAuthRepository(prefs: prefs);
@@ -34,9 +38,15 @@ Future<void> main() async {
       currentUserNameProvider: () =>
           authRepository.currentUser?.displayName ?? '',
     );
-    fundRepository = previewFundRepo;
-    ledgerRepository = LocalPreviewLedgerRepository(
+    final previewLedgerRepo = LocalPreviewLedgerRepository(
       fundRepository: previewFundRepo,
+      currentUserIdProvider: () => authRepository.currentUser?.id ?? '',
+    );
+    fundRepository = previewFundRepo;
+    ledgerRepository = previewLedgerRepo;
+    protectionRepository = LocalPreviewProtectionRepository(
+      fundRepository: previewFundRepo,
+      ledgerRepository: previewLedgerRepo,
       currentUserIdProvider: () => authRepository.currentUser?.id ?? '',
     );
   }
@@ -46,6 +56,7 @@ Future<void> main() async {
       authRepository: authRepository,
       fundRepository: fundRepository,
       ledgerRepository: ledgerRepository,
+      protectionRepository: protectionRepository,
       isSupabaseConfigured: SupabaseConfig.isConfigured,
     ),
   );
@@ -57,12 +68,14 @@ class MandliApp extends StatefulWidget {
     required this.authRepository,
     this.fundRepository,
     this.ledgerRepository,
+    this.protectionRepository,
     required this.isSupabaseConfigured,
   });
 
   final AuthRepository authRepository;
   final FundRepository? fundRepository;
   final LedgerRepository? ledgerRepository;
+  final ProtectionRepository? protectionRepository;
   final bool isSupabaseConfigured;
 
   @override
@@ -73,6 +86,7 @@ class _MandliAppState extends State<MandliApp> {
   late final AuthViewModel _authViewModel;
   late final FundRepository _fundRepository;
   late final LedgerRepository _ledgerRepository;
+  late final ProtectionRepository _protectionRepository;
 
   @override
   void initState() {
@@ -85,10 +99,16 @@ class _MandliAppState extends State<MandliApp> {
       currentUserIdProvider: () => _authViewModel.user?.id ?? '',
       currentUserNameProvider: () => _authViewModel.user?.displayName ?? '',
     );
+    final previewLedgerRepo = LocalPreviewLedgerRepository(
+      fundRepository: previewFundRepo,
+      currentUserIdProvider: () => _authViewModel.user?.id ?? '',
+    );
     _fundRepository = widget.fundRepository ?? previewFundRepo;
-    _ledgerRepository = widget.ledgerRepository ??
-        LocalPreviewLedgerRepository(
+    _ledgerRepository = widget.ledgerRepository ?? previewLedgerRepo;
+    _protectionRepository = widget.protectionRepository ??
+        LocalPreviewProtectionRepository(
           fundRepository: previewFundRepo,
+          ledgerRepository: previewLedgerRepo,
           currentUserIdProvider: () => _authViewModel.user?.id ?? '',
         );
   }
@@ -118,6 +138,7 @@ class _MandliAppState extends State<MandliApp> {
             authViewModel: _authViewModel,
             fundRepository: _fundRepository,
             ledgerRepository: _ledgerRepository,
+            protectionRepository: _protectionRepository,
           );
         },
       ),

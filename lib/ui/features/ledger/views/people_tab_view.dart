@@ -1,4 +1,5 @@
 import 'package:mandli/domain/models/ledger.dart';
+import 'package:mandli/domain/models/protection.dart';
 import 'package:mandli/ui/core/theme/mandli_colors.dart';
 import 'package:mandli/ui/core/theme/mandli_theme.dart';
 import 'package:mandli/ui/core/widgets/mandli_pill_button.dart';
@@ -27,6 +28,12 @@ class PeopleTabView extends StatelessWidget {
                 (payment.isGuest && payment.status == PaymentStatus.due);
             final canReject = payment.status == PaymentStatus.claimed;
             final canReverse = payment.status.isPaidOrCovered;
+            final canCover = payment.status == PaymentStatus.due;
+            final hasHeldDeposit = viewModel.deposits.any(
+              (d) =>
+                  d.shareId == payment.shareId &&
+                  d.state == DepositState.held,
+            );
 
             return Padding(
               padding: EdgeInsets.fromLTRB(
@@ -113,6 +120,44 @@ class PeopleTabView extends StatelessWidget {
                       },
                     ),
                   ],
+                  if (canCover) ...[
+                    if (hasHeldDeposit) ...[
+                      MandliPillButton(
+                        label: 'Cover with deposit',
+                        backgroundColor: MandliColors.amber,
+                        isLoading: viewModel.isBusy,
+                        onPressed: () async {
+                          final ok =
+                              await viewModel.coverWithDeposit(payment.id);
+                          if (ok && sheetContext.mounted) {
+                            Navigator.of(sheetContext).pop();
+                          } else if (viewModel.errorMessage != null) {
+                            setSheetState(
+                              () => localError = viewModel.errorMessage,
+                            );
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    MandliPillButton(
+                      label: 'Cover by guarantor',
+                      backgroundColor: MandliColors.ink,
+                      isLoading: viewModel.isBusy,
+                      onPressed: () async {
+                        final ok =
+                            await viewModel.coverWithGuarantor(payment.id);
+                        if (ok && sheetContext.mounted) {
+                          Navigator.of(sheetContext).pop();
+                        } else if (viewModel.errorMessage != null) {
+                          setSheetState(
+                            () => localError = viewModel.errorMessage,
+                          );
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                   if (localError != null) ...[
                     const SizedBox(height: 10),
                     Text(
@@ -158,7 +203,7 @@ class PeopleTabView extends StatelessWidget {
         final canTap = isHost &&
             (p.status == PaymentStatus.claimed ||
                 p.status.isPaidOrCovered ||
-                (p.isGuest && p.status == PaymentStatus.due));
+                p.status == PaymentStatus.due);
 
         return InkWell(
           onTap: canTap ? () => _openHostActionSheet(context, p) : null,
@@ -204,6 +249,20 @@ class PeopleTabView extends StatelessWidget {
 
   (IconData, Color, String) _rowStatus(CycleSharePayment item) {
     final p = item.payment;
+    if (p.status == PaymentStatus.coveredDeposit) {
+      return (
+        Icons.shield_rounded,
+        MandliColors.jade,
+        'Covered by deposit',
+      );
+    }
+    if (p.status == PaymentStatus.coveredGuarantor) {
+      return (
+        Icons.verified_user_rounded,
+        MandliColors.jade,
+        'Covered by guarantor',
+      );
+    }
     if (p.status.isPaidOrCovered) {
       final suffix = p.source == 'self_confirmed' ? ' · self-confirmed' : '';
       return (Icons.check_circle_rounded, MandliColors.jade, 'Paid$suffix');
