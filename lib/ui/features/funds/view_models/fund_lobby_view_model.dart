@@ -95,6 +95,20 @@ class FundLobbyViewModel extends ChangeNotifier {
     return started;
   }
 
+  Future<void> setCoHost(String membershipId, bool isCoHost) async {
+    await _runBusy(() async {
+      await _fundRepository.setCoHost(fundId, membershipId, isCoHost);
+      _detail = await _fundRepository.getFundDetail(fundId);
+    });
+  }
+
+  Future<void> transferHost(String membershipId) async {
+    await _runBusy(() async {
+      await _fundRepository.transferHost(fundId, membershipId);
+      _detail = await _fundRepository.getFundDetail(fundId);
+    });
+  }
+
   Future<void> _runBusy(Future<void> Function() action) async {
     _isBusy = true;
     _errorMessage = null;

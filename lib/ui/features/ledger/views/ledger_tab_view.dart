@@ -12,10 +12,14 @@ class LedgerTabView extends StatelessWidget {
     super.key,
     required this.entries,
     this.deposits = const [],
+    this.canReturnDeposits = false,
+    this.onReturnDeposit,
   });
 
   final List<AuditEntry> entries;
   final List<SecurityDeposit> deposits;
+  final bool canReturnDeposits;
+  final Future<bool> Function(String depositId)? onReturnDeposit;
 
   @override
   Widget build(BuildContext context) {
@@ -70,6 +74,17 @@ class LedgerTabView extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (canReturnDeposits && heldCount > 0 && onReturnDeposit != null)
+                  TextButton(
+                    onPressed: () async {
+                      for (final d in deposits) {
+                        if (d.state == DepositState.held) {
+                          await onReturnDeposit!(d.id);
+                        }
+                      }
+                    },
+                    child: const Text('Return all'),
+                  ),
               ],
             ),
           );

@@ -25,6 +25,49 @@ class _FundLobbyViewState extends State<FundLobbyView> {
     widget.viewModel.load();
   }
 
+  void _showRoleSheet(FundMember member) {
+    final isCoHost = member.role == FundRole.coHost;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: MandliColors.cream,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  member.displayName,
+                  style: MandliTheme.headingStyle(fontSize: 20),
+                ),
+                const SizedBox(height: 16),
+                MandliPillButton(
+                  label: isCoHost ? 'Remove co-host' : 'Name as co-host',
+                  backgroundColor: MandliColors.plum,
+                  onPressed: () async {
+                    Navigator.of(sheetContext).pop();
+                    await widget.viewModel.setCoHost(member.id, !isCoHost);
+                  },
+                ),
+                const SizedBox(height: 10),
+                MandliPillButton(
+                  label: 'Transfer host',
+                  backgroundColor: MandliColors.ink,
+                  onPressed: () async {
+                    Navigator.of(sheetContext).pop();
+                    await widget.viewModel.transferHost(member.id);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _showAddGuestDialog(FundDetail detail) async {
     final nameController = TextEditingController();
     var shares = 1;
@@ -258,7 +301,15 @@ class _FundLobbyViewState extends State<FundLobbyView> {
                             ],
                           ],
                           for (final mem in detail.approvedMembers) ...[
-                            _MemberRow(member: mem),
+                            _MemberRow(
+                              member: mem,
+                              onManageRole: (detail.currentMember?.role ==
+                                          FundRole.host &&
+                                      !mem.isGuest &&
+                                      mem.role != FundRole.host)
+                                  ? () => _showRoleSheet(mem)
+                                  : null,
+                            ),
                             const Divider(),
                           ],
                           Padding(
@@ -330,15 +381,7 @@ class _FundLobbyViewState extends State<FundLobbyView> {
                                     ? () async {
                                         final ok = await vm.startFund();
                                         if (ok && context.mounted) {
-                                          ScaffoldMessenger.of(context)
-                                            ..hideCurrentSnackBar()
-                                            ..showSnackBar(
-                                              const SnackBar(
-                                                content: Text(
-                                                  'Fund started! Rules are now locked.',
-                                                ),
-                                              ),
-                                            );
+                                          Navigator.of(context).pop(true);
                                         }
                                       }
                                     : null,
@@ -455,12 +498,14 @@ class _MemberRow extends StatelessWidget {
     this.showApprovalActions = false,
     this.onApprove,
     this.onReject,
+    this.onManageRole,
   });
 
   final FundMember member;
   final bool showApprovalActions;
   final VoidCallback? onApprove;
   final VoidCallback? onReject;
+  final VoidCallback? onManageRole;
 
   @override
   Widget build(BuildContext context) {
@@ -500,44 +545,52 @@ class _MemberRow extends StatelessWidget {
                 ),
     };
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          Icon(icon, size: 22, color: color),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${member.displayName} · $sharesLabel',
-                  style: MandliTheme.bodyStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
+    return InkWell(
+      onTap: onManageRole,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Icon(icon, size: 22, color: color),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${member.displayName} · $sharesLabel',
+                    style: MandliTheme.bodyStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-                Text(
-                  '$roleLabel · $statusText',
-                  style: MandliTheme.bodyStyle(fontSize: 14, color: color),
-                ),
-              ],
+                  Text(
+                    '$roleLabel · $statusText',
+                    style: MandliTheme.bodyStyle(fontSize: 14, color: color),
+                  ),
+                ],
+              ),
             ),
-          ),
-          if (showApprovalActions) ...[
-            const SizedBox(width: 8),
-            Wrap(
-              spacing: 4,
-              children: [
-                TextButton(onPressed: onReject, child: const Text('Reject')),
-                FilledButton(
-                  onPressed: onApprove,
-                  child: const Text('Approve'),
-                ),
-              ],
-            ),
+            if (onManageRole != null)
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: MandliColors.mutedText,
+              ),
+            if (showApprovalActions) ...[
+              const SizedBox(width: 8),
+              Wrap(
+                spacing: 4,
+                children: [
+                  TextButton(onPressed: onReject, child: const Text('Reject')),
+                  FilledButton(
+                    onPressed: onApprove,
+                    child: const Text('Approve'),
+                  ),
+                ],
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

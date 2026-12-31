@@ -87,24 +87,6 @@ class SharePayment {
   final String? reference;
   final String? rejectionReason;
   final DateTime? confirmedAt;
-
-  /// Calculates days late relative to midnight IST (UTC+05:30).
-  int daysLate({DateTime? nowUtc}) {
-    if (status.isPaidOrCovered || status == PaymentStatus.claimed) return 0;
-    final ist = (nowUtc ?? DateTime.now().toUtc()).add(
-      const Duration(hours: 5, minutes: 30),
-    );
-    final istDate = DateTime.utc(ist.year, ist.month, ist.day);
-    final dueOnly = DateTime.utc(dueDateYear, dueDateMonth, dueDateDay);
-    return istDate.difference(dueOnly).inDays;
-  }
-
-  int get dueDateYear => _dueDateYear;
-  int get dueDateMonth => _dueDateMonth;
-  int get dueDateDay => _dueDateDay;
-  static const int _dueDateYear = 2027;
-  static const int _dueDateMonth = 1;
-  static const int _dueDateDay = 1;
 }
 
 /// Payment paired with its cycle due date for accurate IST late calculation.

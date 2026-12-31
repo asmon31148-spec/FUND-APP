@@ -70,6 +70,9 @@ class _FundShellViewState extends State<FundShellView> {
                   2 => LedgerTabView(
                       entries: snapshot.auditEntries,
                       deposits: vm.deposits,
+                      canReturnDeposits: snapshot.detail.isCurrentUserHost &&
+                          snapshot.detail.fund.status == FundStatus.completed,
+                      onReturnDeposit: vm.returnDeposit,
                     ),
                   3 => DrawTabView(viewModel: vm),
                   _ => _RulesTabView(fund: snapshot.detail.fund),

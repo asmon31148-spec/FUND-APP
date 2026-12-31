@@ -36,6 +36,8 @@ abstract interface class FundRepository {
 
   Future<void> acceptRules(String fundId);
   Future<void> startFund(String fundId);
+  Future<void> setCoHost(String fundId, String membershipId, bool isCoHost);
+  Future<void> transferHost(String fundId, String newHostMembershipId);
 }
 
 /// Supabase-backed implementation using Phase 3 SECURITY DEFINER RPCs.
@@ -215,6 +217,26 @@ class SupabaseFundRepository implements FundRepository {
     await _client.rpc<void>(
       'start_fund',
       params: {'p_fund_id': fundId},
+    );
+  }
+
+  @override
+  Future<void> setCoHost(
+    String fundId,
+    String membershipId,
+    bool isCoHost,
+  ) async {
+    await _client.rpc<void>(
+      'set_co_host',
+      params: {'p_membership_id': membershipId, 'p_is_co_host': isCoHost},
+    );
+  }
+
+  @override
+  Future<void> transferHost(String fundId, String newHostMembershipId) async {
+    await _client.rpc<void>(
+      'transfer_host',
+      params: {'p_new_host_membership_id': newHostMembershipId},
     );
   }
 
@@ -534,6 +556,75 @@ class LocalPreviewFundRepository implements FundRepository {
       maxSharesPerMember: fund.maxSharesPerMember,
       createdBy: fund.createdBy,
       startedAt: DateTime.now(),
+    );
+  }
+
+  @override
+  Future<void> setCoHost(
+    String fundId,
+    String membershipId,
+    bool isCoHost,
+  ) async {
+    final detail = await getFundDetail(fundId);
+    if (detail.currentMember?.role != FundRole.host) {
+      throw StateError('Only the host can name a co-host.');
+    }
+    final mems = _members[fundId]!;
+    final idx = mems.indexWhere((m) => m.id == membershipId);
+    if (idx == -1) throw StateError('Membership not found.');
+    final target = mems[idx];
+    if (target.isGuest || target.status != MembershipStatus.approved) {
+      throw StateError('Co-host must be an approved member with an account.');
+    }
+    mems[idx] = FundMember(
+      id: target.id,
+      fundId: target.fundId,
+      userId: target.userId,
+      displayName: target.displayName,
+      role: isCoHost ? FundRole.coHost : FundRole.member,
+      status: target.status,
+      requestedShares: target.requestedShares,
+      allocatedShares: target.allocatedShares,
+      acceptedRulesAt: target.acceptedRulesAt,
+    );
+  }
+
+  @override
+  Future<void> transferHost(String fundId, String newHostMembershipId) async {
+    final detail = await getFundDetail(fundId);
+    final caller = detail.currentMember;
+    if (caller == null || caller.role != FundRole.host) {
+      throw StateError('Only the host can transfer host.');
+    }
+    final mems = _members[fundId]!;
+    final callerIdx = mems.indexWhere((m) => m.id == caller.id);
+    final targetIdx = mems.indexWhere((m) => m.id == newHostMembershipId);
+    if (targetIdx == -1) throw StateError('Target membership not found.');
+    final target = mems[targetIdx];
+    if (target.isGuest || target.status != MembershipStatus.approved) {
+      throw StateError('New host must be an approved member with an account.');
+    }
+    mems[callerIdx] = FundMember(
+      id: caller.id,
+      fundId: caller.fundId,
+      userId: caller.userId,
+      displayName: caller.displayName,
+      role: FundRole.coHost,
+      status: caller.status,
+      requestedShares: caller.requestedShares,
+      allocatedShares: caller.allocatedShares,
+      acceptedRulesAt: caller.acceptedRulesAt,
+    );
+    mems[targetIdx] = FundMember(
+      id: target.id,
+      fundId: target.fundId,
+      userId: target.userId,
+      displayName: target.displayName,
+      role: FundRole.host,
+      status: target.status,
+      requestedShares: target.requestedShares,
+      allocatedShares: target.allocatedShares,
+      acceptedRulesAt: target.acceptedRulesAt,
     );
   }
 

@@ -103,14 +103,29 @@ class _HomeViewState extends State<HomeView> {
       fundId: fundId,
       initialInviteCode: initialInviteCode,
     );
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
+    final started = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
         builder: (_) => FundLobbyView(viewModel: lobbyVm),
       ),
     );
     lobbyVm.dispose();
-    if (mounted) {
-      await _fundListViewModel.loadFunds();
+    if (!mounted) return;
+    await _fundListViewModel.loadFunds();
+    if (started == true && mounted) {
+      final ledgerVm = FundLedgerViewModel(
+        ledgerRepository: widget.ledgerRepository,
+        protectionRepository: widget.protectionRepository,
+        fundId: fundId,
+      );
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => FundShellView(viewModel: ledgerVm),
+        ),
+      );
+      ledgerVm.dispose();
+      if (mounted) {
+        await _fundListViewModel.loadFunds();
+      }
     }
   }
 
