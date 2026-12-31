@@ -47,11 +47,14 @@ jobs:
             --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
             --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }})
 
+      - name: Rename APK to Orbit
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Orbit-v1.0.0.apk
+
       - name: Upload APK to GitHub Release (direct .apk download)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Mandli Android APK (Latest)
-          files: build/app/outputs/flutter-apk/app-release.apk
+          name: Orbit Android APK (Latest)
+          files: build/app/outputs/flutter-apk/Orbit-v1.0.0.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
