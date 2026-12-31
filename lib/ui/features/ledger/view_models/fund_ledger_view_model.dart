@@ -92,6 +92,37 @@ class FundLedgerViewModel extends ChangeNotifier {
     );
   }
 
+  Future<bool> runDraw(String cycleId) async {
+    return _runAction(
+      () => _ledgerRepository.runDraw(fundId: fundId, cycleId: cycleId),
+    );
+  }
+
+  Future<bool> acceptGuarantor(String cycleId) async {
+    return _runAction(
+      () => _ledgerRepository.acceptGuarantor(fundId: fundId, cycleId: cycleId),
+    );
+  }
+
+  Future<bool> recordPayout(String cycleId, String reference) async {
+    return _runAction(
+      () => _ledgerRepository.recordPayout(
+        fundId: fundId,
+        cycleId: cycleId,
+        reference: reference,
+      ),
+    );
+  }
+
+  Future<bool> acknowledgePayout(String cycleId) async {
+    return _runAction(
+      () => _ledgerRepository.acknowledgePayout(
+        fundId: fundId,
+        cycleId: cycleId,
+      ),
+    );
+  }
+
   Future<bool> _runAction(Future<void> Function() action) async {
     _isBusy = true;
     _errorMessage = null;

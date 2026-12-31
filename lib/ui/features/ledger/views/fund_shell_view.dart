@@ -3,6 +3,7 @@ import 'package:mandli/ui/core/theme/mandli_colors.dart';
 import 'package:mandli/ui/core/theme/mandli_theme.dart';
 import 'package:mandli/ui/core/utils/currency_format.dart';
 import 'package:mandli/ui/features/ledger/view_models/fund_ledger_view_model.dart';
+import 'package:mandli/ui/features/ledger/views/draw_tab_view.dart';
 import 'package:mandli/ui/features/ledger/views/ledger_tab_view.dart';
 import 'package:mandli/ui/features/ledger/views/people_tab_view.dart';
 import 'package:mandli/ui/features/ledger/views/ring_tab_view.dart';
@@ -66,18 +67,7 @@ class _FundShellViewState extends State<FundShellView> {
                   0 => RingTabView(viewModel: vm),
                   1 => PeopleTabView(viewModel: vm),
                   2 => LedgerTabView(entries: snapshot.auditEntries),
-                  3 => Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          'Draw unlocks in Phase 5 once every share in this cycle is confirmed.',
-                          textAlign: TextAlign.center,
-                          style: MandliTheme.bodyStyle(
-                            color: MandliColors.mutedText,
-                          ),
-                        ),
-                      ),
-                    ),
+                  3 => DrawTabView(viewModel: vm),
                   _ => _RulesTabView(fund: snapshot.detail.fund),
                 };
               },

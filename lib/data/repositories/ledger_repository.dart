@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:mandli/data/repositories/fund_repository.dart';
 import 'package:mandli/domain/models/fund.dart';
@@ -32,6 +33,27 @@ abstract interface class LedgerRepository {
     required String fundId,
     required String paymentId,
     required String reason,
+  });
+
+  Future<String> runDraw({
+    required String fundId,
+    required String cycleId,
+  });
+
+  Future<void> acceptGuarantor({
+    required String fundId,
+    required String cycleId,
+  });
+
+  Future<void> recordPayout({
+    required String fundId,
+    required String cycleId,
+    required String reference,
+  });
+
+  Future<void> acknowledgePayout({
+    required String fundId,
+    required String cycleId,
   });
 }
 
@@ -80,6 +102,10 @@ class SupabaseLedgerRepository implements LedgerRepository {
     activeCycle ??= cycles.isNotEmpty ? cycles.last : null;
 
     var payments = <SharePayment>[];
+    CycleDraw? activeDraw;
+    CyclePayout? activePayout;
+    var eligibleSharesCount = 0;
+
     if (activeCycle != null) {
       final payRows = await _client
           .from('payments')
@@ -110,6 +136,66 @@ class SupabaseLedgerRepository implements LedgerRepository {
               : null,
         );
       }).toList(growable: false);
+
+      final eligibleRows = await _client
+          .from('shares')
+          .select('id')
+          .eq('fund_id', fundId)
+          .isFilter('won_cycle_id', null);
+      eligibleSharesCount = (eligibleRows as List<dynamic>).length;
+
+      final drawRows = await _client
+          .from('draws')
+          .select('*, shares(membership_id)')
+          .eq('cycle_id', activeCycle.id)
+          .limit(1);
+
+      if (drawRows.isNotEmpty) {
+        final d = drawRows.first;
+        final share = d['shares'] as Map<String, dynamic>?;
+        final membershipId = (share?['membership_id'] as String?) ?? '';
+        final winner = memberMap[membershipId];
+        final eligibleIds = (d['eligible_ids'] as List<dynamic>?) ?? const [];
+
+        activeDraw = CycleDraw(
+          id: d['id'] as String,
+          fundId: d['fund_id'] as String,
+          cycleId: d['cycle_id'] as String,
+          winnerShareId: d['share_id'] as String,
+          winnerMembershipId: membershipId,
+          winnerName: winner?.displayName ?? 'Winner',
+          winnerUserId: winner?.userId,
+          winnerIsGuest: winner?.isGuest ?? true,
+          eligibleCount: eligibleIds.length,
+          drawnAt: DateTime.parse(d['drawn_at'] as String),
+        );
+      }
+
+      final payoutRows = await _client
+          .from('payouts')
+          .select()
+          .eq('cycle_id', activeCycle.id)
+          .limit(1);
+
+      if (payoutRows.isNotEmpty) {
+        final p = payoutRows.first;
+        activePayout = CyclePayout(
+          id: p['id'] as String,
+          fundId: p['fund_id'] as String,
+          cycleId: p['cycle_id'] as String,
+          amountPaise: (p['amount_paise'] as num).toInt(),
+          reference: p['reference'] as String?,
+          guarantorAcceptedAt: p['guarantor_accepted_at'] != null
+              ? DateTime.parse(p['guarantor_accepted_at'] as String)
+              : null,
+          hostMarkedAt: p['host_marked_at'] != null
+              ? DateTime.parse(p['host_marked_at'] as String)
+              : null,
+          winnerAcknowledgedAt: p['winner_acknowledged_at'] != null
+              ? DateTime.parse(p['winner_acknowledged_at'] as String)
+              : null,
+        );
+      }
     }
 
     final auditRows = await _client
@@ -143,6 +229,9 @@ class SupabaseLedgerRepository implements LedgerRepository {
       activeCycle: activeCycle,
       payments: payments,
       auditEntries: auditEntries,
+      activeDraw: activeDraw,
+      activePayout: activePayout,
+      eligibleSharesCount: eligibleSharesCount,
     );
   }
 
@@ -192,6 +281,28 @@ class SupabaseLedgerRepository implements LedgerRepository {
               event: PostgresChangeEvent.insert,
               schema: 'public',
               table: 'audit_log',
+              filter: PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'fund_id',
+                value: fundId,
+              ),
+              callback: (_) => emitLatest(),
+            )
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'draws',
+              filter: PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'fund_id',
+                value: fundId,
+              ),
+              callback: (_) => emitLatest(),
+            )
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'payouts',
               filter: PostgresChangeFilter(
                 type: PostgresChangeFilterType.eq,
                 column: 'fund_id',
@@ -261,6 +372,51 @@ class SupabaseLedgerRepository implements LedgerRepository {
       params: {'p_payment_id': paymentId, 'p_reason': reason.trim()},
     );
   }
+
+  @override
+  Future<String> runDraw({
+    required String fundId,
+    required String cycleId,
+  }) async {
+    return _client.rpc<String>(
+      'run_draw',
+      params: {'p_cycle_id': cycleId},
+    );
+  }
+
+  @override
+  Future<void> acceptGuarantor({
+    required String fundId,
+    required String cycleId,
+  }) async {
+    await _client.rpc<void>(
+      'accept_guarantor',
+      params: {'p_cycle_id': cycleId},
+    );
+  }
+
+  @override
+  Future<void> recordPayout({
+    required String fundId,
+    required String cycleId,
+    required String reference,
+  }) async {
+    await _client.rpc<void>(
+      'record_payout',
+      params: {'p_cycle_id': cycleId, 'p_reference': reference.trim()},
+    );
+  }
+
+  @override
+  Future<void> acknowledgePayout({
+    required String fundId,
+    required String cycleId,
+  }) async {
+    await _client.rpc<void>(
+      'acknowledge_payout',
+      params: {'p_cycle_id': cycleId},
+    );
+  }
 }
 
 /// In-memory real-time ledger repository for local preview and unit/widget tests.
@@ -276,7 +432,11 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
   final Map<String, List<FundCycle>> _cycles = {};
   final Map<String, List<SharePayment>> _payments = {};
   final Map<String, List<AuditEntry>> _audit = {};
+  final Map<String, Set<String>> _wonShareIds = {};
+  final Map<String, Map<String, CycleDraw>> _draws = {};
+  final Map<String, Map<String, CyclePayout>> _payouts = {};
   final Map<String, StreamController<FundLedgerSnapshot>> _controllers = {};
+  final Random _secureRandom = Random.secure();
   int _seq = 0;
 
   String _nextId(String prefix) => '$prefix-${++_seq}';
@@ -337,11 +497,28 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
     await _ensureSeeded(fundId, detail);
 
     final cycles = List<FundCycle>.unmodifiable(_cycles[fundId] ?? const []);
-    final activeCycle = cycles.isNotEmpty ? cycles.first : null;
-    final payments =
-        List<SharePayment>.unmodifiable(_payments[fundId] ?? const []);
+    FundCycle? activeCycle;
+    for (final c in cycles) {
+      if (c.status != CycleStatus.closed) {
+        activeCycle = c;
+        break;
+      }
+    }
+    activeCycle ??= cycles.isNotEmpty ? cycles.last : null;
+
+    final allPayments = _payments[fundId] ?? const [];
+    final payments = activeCycle == null
+        ? const <SharePayment>[]
+        : List<SharePayment>.unmodifiable(
+            allPayments.where((p) => p.cycleId == activeCycle!.id),
+          );
     final audit =
         List<AuditEntry>.unmodifiable(_audit[fundId] ?? const []);
+    final activeDraw =
+        activeCycle == null ? null : _draws[fundId]?[activeCycle.id];
+    final activePayout =
+        activeCycle == null ? null : _payouts[fundId]?[activeCycle.id];
+    final wonCount = _wonShareIds[fundId]?.length ?? 0;
 
     return FundLedgerSnapshot(
       detail: detail,
@@ -349,6 +526,9 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
       activeCycle: activeCycle,
       payments: payments,
       auditEntries: audit,
+      activeDraw: activeDraw,
+      activePayout: activePayout,
+      eligibleSharesCount: detail.fund.totalShares - wonCount,
     );
   }
 
@@ -584,6 +764,276 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
         createdAt: DateTime.now(),
         actorName: current.memberName,
         summary: 'Reason: ${reason.trim()}',
+      ),
+    );
+    await _notify(fundId);
+  }
+
+  @override
+  Future<String> runDraw({
+    required String fundId,
+    required String cycleId,
+  }) async {
+    final detail = await _fundRepository.getFundDetail(fundId);
+    if (!detail.isCurrentUserHost) {
+      throw StateError('Only host or co-host can run the draw.');
+    }
+
+    final cycles = _cycles[fundId]!;
+    final cycleIdx = cycles.indexWhere((c) => c.id == cycleId);
+    if (cycleIdx == -1) throw StateError('Cycle not found.');
+    final cycle = cycles[cycleIdx];
+
+    if (cycle.status != CycleStatus.collecting ||
+        _draws[fundId]?.containsKey(cycleId) == true) {
+      throw StateError('Draw already completed for this cycle.');
+    }
+
+    final cyclePayments =
+        _payments[fundId]!.where((p) => p.cycleId == cycleId).toList();
+    if (cyclePayments.any((p) => !p.status.isPaidOrCovered)) {
+      throw StateError('Draw is locked until every share is confirmed.');
+    }
+
+    final won = _wonShareIds.putIfAbsent(fundId, () => <String>{});
+    final eligible =
+        cyclePayments.where((p) => !won.contains(p.shareId)).toList();
+    if (eligible.isEmpty) {
+      throw StateError('No eligible shares remain.');
+    }
+
+    // Section 09 unbiased rejection sampling: r < floor(2^32 / n) * n
+    final n = eligible.length;
+    final limit = (4294967296 ~/ n) * n;
+    int r;
+    do {
+      r = (_secureRandom.nextInt(1 << 16) << 16) |
+          _secureRandom.nextInt(1 << 16);
+    } while (r >= limit);
+
+    final winner = eligible[r % n];
+    won.add(winner.shareId);
+
+    _draws.putIfAbsent(fundId, () => {})[cycleId] = CycleDraw(
+      id: _nextId('draw'),
+      fundId: fundId,
+      cycleId: cycleId,
+      winnerShareId: winner.shareId,
+      winnerMembershipId: winner.membershipId,
+      winnerName: winner.memberName,
+      winnerUserId: winner.memberUserId,
+      winnerIsGuest: winner.isGuest,
+      eligibleCount: n,
+      drawnAt: DateTime.now(),
+    );
+
+    _payouts.putIfAbsent(fundId, () => {})[cycleId] = CyclePayout(
+      id: _nextId('payout'),
+      fundId: fundId,
+      cycleId: cycleId,
+      amountPaise: detail.fund.potPaise,
+    );
+
+    cycles[cycleIdx] = FundCycle(
+      id: cycle.id,
+      fundId: cycle.fundId,
+      number: cycle.number,
+      dueDate: cycle.dueDate,
+      status: CycleStatus.drawn,
+    );
+
+    _audit[fundId]!.insert(
+      0,
+      AuditEntry(
+        id: _nextId('audit'),
+        fundId: fundId,
+        action: 'draw_completed',
+        createdAt: DateTime.now(),
+        actorName: winner.memberName,
+        summary: 'Cycle ${cycle.number}',
+      ),
+    );
+    await _notify(fundId);
+    return winner.shareId;
+  }
+
+  @override
+  Future<void> acceptGuarantor({
+    required String fundId,
+    required String cycleId,
+  }) async {
+    final detail = await _fundRepository.getFundDetail(fundId);
+    final draw = _draws[fundId]?[cycleId];
+    if (draw == null) throw StateError('Draw not found.');
+
+    final uid = _currentUserIdProvider();
+    final guarantor = detail.approvedMembers.firstWhere(
+      (m) => m.userId == uid,
+      orElse: () => throw StateError('Only approved members can be guarantor.'),
+    );
+    if (guarantor.id == draw.winnerMembershipId) {
+      throw StateError('You cannot be your own guarantor.');
+    }
+
+    final payout = _payouts[fundId]![cycleId]!;
+    _payouts[fundId]![cycleId] = CyclePayout(
+      id: payout.id,
+      fundId: payout.fundId,
+      cycleId: payout.cycleId,
+      amountPaise: payout.amountPaise,
+      reference: payout.reference,
+      guarantorAcceptedAt: DateTime.now(),
+      hostMarkedAt: payout.hostMarkedAt,
+      winnerAcknowledgedAt: payout.winnerAcknowledgedAt,
+    );
+
+    _audit[fundId]!.insert(
+      0,
+      AuditEntry(
+        id: _nextId('audit'),
+        fundId: fundId,
+        action: 'guarantor_accepted',
+        createdAt: DateTime.now(),
+        actorName: guarantor.displayName,
+        summary: 'for ${draw.winnerName}',
+      ),
+    );
+    await _notify(fundId);
+  }
+
+  @override
+  Future<void> recordPayout({
+    required String fundId,
+    required String cycleId,
+    required String reference,
+  }) async {
+    if (reference.trim().isEmpty) {
+      throw ArgumentError('Payout reference is required.');
+    }
+    final detail = await _fundRepository.getFundDetail(fundId);
+    if (!detail.isCurrentUserHost) {
+      throw StateError('Only host or co-host can record payout.');
+    }
+    final cycles = _cycles[fundId]!;
+    final cycleIdx = cycles.indexWhere((c) => c.id == cycleId);
+    if (cycleIdx == -1) throw StateError('Cycle not found.');
+    final cycle = cycles[cycleIdx];
+    if (cycle.status != CycleStatus.drawn) {
+      throw StateError('Payout can only be recorded after the draw.');
+    }
+
+    final payout = _payouts[fundId]![cycleId]!;
+    if (!payout.isGuarantorAccepted) {
+      throw StateError('Guarantor must tap Accept before payout.');
+    }
+
+    _payouts[fundId]![cycleId] = CyclePayout(
+      id: payout.id,
+      fundId: payout.fundId,
+      cycleId: payout.cycleId,
+      amountPaise: payout.amountPaise,
+      reference: reference.trim(),
+      guarantorAcceptedAt: payout.guarantorAcceptedAt,
+      hostMarkedAt: DateTime.now(),
+      winnerAcknowledgedAt: payout.winnerAcknowledgedAt,
+    );
+
+    cycles[cycleIdx] = FundCycle(
+      id: cycle.id,
+      fundId: cycle.fundId,
+      number: cycle.number,
+      dueDate: cycle.dueDate,
+      status: CycleStatus.paidOut,
+    );
+
+    _audit[fundId]!.insert(
+      0,
+      AuditEntry(
+        id: _nextId('audit'),
+        fundId: fundId,
+        action: 'payout_recorded',
+        createdAt: DateTime.now(),
+        summary: 'ref ${reference.trim()}',
+      ),
+    );
+    await _notify(fundId);
+  }
+
+  @override
+  Future<void> acknowledgePayout({
+    required String fundId,
+    required String cycleId,
+  }) async {
+    final detail = await _fundRepository.getFundDetail(fundId);
+    final cycles = _cycles[fundId]!;
+    final cycleIdx = cycles.indexWhere((c) => c.id == cycleId);
+    if (cycleIdx == -1) throw StateError('Cycle not found.');
+    final cycle = cycles[cycleIdx];
+    if (cycle.status != CycleStatus.paidOut) {
+      throw StateError('Payout must be recorded before acknowledging.');
+    }
+
+    final draw = _draws[fundId]![cycleId]!;
+    final uid = _currentUserIdProvider();
+    if (!draw.winnerIsGuest && draw.winnerUserId != uid) {
+      throw StateError('Only the winner can acknowledge receipt.');
+    }
+    if (draw.winnerIsGuest && !detail.isCurrentUserHost) {
+      throw StateError('Host must acknowledge on behalf of a guest winner.');
+    }
+
+    final payout = _payouts[fundId]![cycleId]!;
+    _payouts[fundId]![cycleId] = CyclePayout(
+      id: payout.id,
+      fundId: payout.fundId,
+      cycleId: payout.cycleId,
+      amountPaise: payout.amountPaise,
+      reference: payout.reference,
+      guarantorAcceptedAt: payout.guarantorAcceptedAt,
+      hostMarkedAt: payout.hostMarkedAt,
+      winnerAcknowledgedAt: DateTime.now(),
+    );
+
+    cycles[cycleIdx] = FundCycle(
+      id: cycle.id,
+      fundId: cycle.fundId,
+      number: cycle.number,
+      dueDate: cycle.dueDate,
+      status: CycleStatus.closed,
+    );
+
+    // Seed payments for the next cycle using the same shareIds
+    if (cycleIdx + 1 < cycles.length) {
+      final nextCycle = cycles[cycleIdx + 1];
+      final prevPayments =
+          _payments[fundId]!.where((p) => p.cycleId == cycleId).toList();
+      for (final prev in prevPayments) {
+        _payments[fundId]!.add(
+          SharePayment(
+            id: _nextId('pay'),
+            fundId: fundId,
+            cycleId: nextCycle.id,
+            shareId: prev.shareId,
+            membershipId: prev.membershipId,
+            memberName: prev.memberName,
+            memberUserId: prev.memberUserId,
+            isGuest: prev.isGuest,
+            status: PaymentStatus.due,
+            source: 'member',
+          ),
+        );
+      }
+    }
+
+    _audit[fundId]!.insert(
+      0,
+      AuditEntry(
+        id: _nextId('audit'),
+        fundId: fundId,
+        action: 'payout_acknowledged',
+        createdAt: DateTime.now(),
+        actorName: draw.winnerName,
+        summary: 'Cycle ${cycle.number} closed',
       ),
     );
     await _notify(fundId);

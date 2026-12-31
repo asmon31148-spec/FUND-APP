@@ -95,6 +95,26 @@ class LedgerTabView extends StatelessWidget {
           MandliColors.plum,
           'Fund started',
         ),
+      'draw_completed' => (
+          Icons.casino_rounded,
+          MandliColors.plum,
+          'Draw completed',
+        ),
+      'guarantor_accepted' => (
+          Icons.verified_user_rounded,
+          MandliColors.jade,
+          'Guarantor accepted',
+        ),
+      'payout_recorded' => (
+          Icons.payments_rounded,
+          MandliColors.jade,
+          'Payout recorded',
+        ),
+      'payout_acknowledged' => (
+          Icons.check_circle_rounded,
+          MandliColors.jade,
+          'Payout acknowledged',
+        ),
       _ => (
           Icons.receipt_long_rounded,
           MandliColors.plum,

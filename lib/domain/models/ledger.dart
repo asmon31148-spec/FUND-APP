@@ -137,6 +137,58 @@ class CycleSharePayment {
   }
 }
 
+class CycleDraw {
+  const CycleDraw({
+    required this.id,
+    required this.fundId,
+    required this.cycleId,
+    required this.winnerShareId,
+    required this.winnerMembershipId,
+    required this.winnerName,
+    required this.winnerUserId,
+    required this.winnerIsGuest,
+    required this.eligibleCount,
+    required this.drawnAt,
+  });
+
+  final String id;
+  final String fundId;
+  final String cycleId;
+  final String winnerShareId;
+  final String winnerMembershipId;
+  final String winnerName;
+  final String? winnerUserId;
+  final bool winnerIsGuest;
+  final int eligibleCount;
+  final DateTime drawnAt;
+}
+
+class CyclePayout {
+  const CyclePayout({
+    required this.id,
+    required this.fundId,
+    required this.cycleId,
+    required this.amountPaise,
+    this.reference,
+    this.guarantorAcceptedAt,
+    this.hostMarkedAt,
+    this.winnerAcknowledgedAt,
+  });
+
+  final String id;
+  final String fundId;
+  final String cycleId;
+  final int amountPaise;
+  final String? reference;
+  final DateTime? guarantorAcceptedAt;
+  final DateTime? hostMarkedAt;
+  final DateTime? winnerAcknowledgedAt;
+
+  bool get isGuarantorAccepted => guarantorAcceptedAt != null;
+  bool get isHostMarked => hostMarkedAt != null;
+  bool get isWinnerAcknowledged => winnerAcknowledgedAt != null;
+}
+
 class AuditEntry {
   const AuditEntry({
     required this.id,
@@ -162,6 +214,9 @@ class FundLedgerSnapshot {
     required this.activeCycle,
     required this.payments,
     required this.auditEntries,
+    this.activeDraw,
+    this.activePayout,
+    this.eligibleSharesCount = 0,
   });
 
   final FundDetail detail;
@@ -169,12 +224,24 @@ class FundLedgerSnapshot {
   final FundCycle? activeCycle;
   final List<SharePayment> payments;
   final List<AuditEntry> auditEntries;
+  final CycleDraw? activeDraw;
+  final CyclePayout? activePayout;
+  final int eligibleSharesCount;
 
   int get confirmedCount =>
       payments.where((p) => p.status.isPaidOrCovered).length;
 
   int get claimedCount =>
       payments.where((p) => p.status == PaymentStatus.claimed).length;
+
+  int get unpaidCount => payments.length - confirmedCount;
+
+  bool get canRunDraw =>
+      activeCycle != null &&
+      activeCycle!.status == CycleStatus.collecting &&
+      activeDraw == null &&
+      payments.isNotEmpty &&
+      unpaidCount == 0;
 
   int get collectedPaise => confirmedCount * detail.fund.instalmentPaise;
 
