@@ -1,0 +1,92 @@
+import 'package:flutter/foundation.dart';
+import 'package:mandli/data/repositories/fund_repository.dart';
+import 'package:mandli/domain/models/fund.dart';
+
+class FundListViewModel extends ChangeNotifier {
+  FundListViewModel({required this._fundRepository});
+
+  final FundRepository _fundRepository;
+
+  List<Fund> _funds = const [];
+  List<Fund> get funds => _funds;
+
+  bool _isLoading = false;
+  bool get isLoading => _isLoading;
+
+  bool _isBusy = false;
+  bool get isBusy => _isBusy;
+
+  String? _errorMessage;
+  String? get errorMessage => _errorMessage;
+
+  Future<void> loadFunds() async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      _funds = await _fundRepository.listMyFunds();
+    } catch (_) {
+      _errorMessage = 'Could not load your funds. Pull to refresh.';
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<({String fundId, String inviteCode})?> createFund({
+    required String name,
+    required int instalmentPaise,
+    required int totalShares,
+    required int dueDay,
+    required int hostShares,
+  }) async {
+    _isBusy = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final result = await _fundRepository.createFund(
+        name: name,
+        instalmentPaise: instalmentPaise,
+        totalShares: totalShares,
+        dueDay: dueDay,
+        hostShares: hostShares,
+      );
+      await loadFunds();
+      return result;
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      return null;
+    } finally {
+      _isBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<String?> joinWithCode({
+    required String inviteCode,
+    required int shareCount,
+    required bool acceptedRules,
+  }) async {
+    _isBusy = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final fundId = await _fundRepository.joinWithCode(
+        inviteCode: inviteCode,
+        shareCount: shareCount,
+        acceptedRules: acceptedRules,
+      );
+      await loadFunds();
+      return fundId;
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      return null;
+    } finally {
+      _isBusy = false;
+      notifyListeners();
+    }
+  }
+}

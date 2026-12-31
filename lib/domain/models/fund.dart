@@ -1,0 +1,182 @@
+enum FundStatus {
+  draft,
+  active,
+  completed;
+
+  static FundStatus fromString(String value) {
+    return switch (value) {
+      'active' => FundStatus.active,
+      'completed' => FundStatus.completed,
+      _ => FundStatus.draft,
+    };
+  }
+}
+
+enum FundRole {
+  host,
+  coHost,
+  member,
+  guest;
+
+  static FundRole fromString(String value) {
+    return switch (value) {
+      'host' => FundRole.host,
+      'co_host' => FundRole.coHost,
+      'guest' => FundRole.guest,
+      _ => FundRole.member,
+    };
+  }
+
+  bool get isHostOrCoHost => this == FundRole.host || this == FundRole.coHost;
+}
+
+enum MembershipStatus {
+  pending,
+  approved,
+  rejected;
+
+  static MembershipStatus fromString(String value) {
+    return switch (value) {
+      'approved' => MembershipStatus.approved,
+      'rejected' => MembershipStatus.rejected,
+      _ => MembershipStatus.pending,
+    };
+  }
+}
+
+class Fund {
+  const Fund({
+    required this.id,
+    required this.name,
+    required this.status,
+    required this.instalmentPaise,
+    required this.totalShares,
+    required this.dueDay,
+    required this.maxSharesPerMember,
+    required this.createdBy,
+    this.startedAt,
+  });
+
+  final String id;
+  final String name;
+  final FundStatus status;
+  final int instalmentPaise;
+  final int totalShares;
+  final int dueDay;
+  final int maxSharesPerMember;
+  final String createdBy;
+  final DateTime? startedAt;
+
+  int get potPaise => instalmentPaise * totalShares;
+  int get totalCycles => totalShares;
+  bool get isLocked => status != FundStatus.draft;
+}
+
+class FundMember {
+  const FundMember({
+    required this.id,
+    required this.fundId,
+    required this.displayName,
+    required this.role,
+    required this.status,
+    required this.requestedShares,
+    required this.allocatedShares,
+    this.userId,
+    this.acceptedRulesAt,
+  });
+
+  final String id;
+  final String fundId;
+  final String? userId;
+  final String displayName;
+  final FundRole role;
+  final MembershipStatus status;
+  final int requestedShares;
+  final int allocatedShares;
+  final DateTime? acceptedRulesAt;
+
+  bool get isGuest => role == FundRole.guest || userId == null;
+  bool get hasAcceptedRules => acceptedRulesAt != null;
+  int get effectiveShares =>
+      status == MembershipStatus.approved ? allocatedShares : requestedShares;
+}
+
+class FundDetail {
+  const FundDetail({
+    required this.fund,
+    required this.members,
+    required this.currentUserId,
+    this.latestInviteCode,
+  });
+
+  final Fund fund;
+  final List<FundMember> members;
+  final String currentUserId;
+  final String? latestInviteCode;
+
+  FundMember? get currentMember {
+    for (final member in members) {
+      if (member.userId == currentUserId) return member;
+    }
+    return null;
+  }
+
+  bool get isCurrentUserHost => currentMember?.role.isHostOrCoHost ?? false;
+
+  List<FundMember> get approvedMembers => members
+      .where((m) => m.status == MembershipStatus.approved)
+      .toList(growable: false);
+
+  List<FundMember> get pendingMembers => members
+      .where((m) => m.status == MembershipStatus.pending)
+      .toList(growable: false);
+
+  int get filledShares =>
+      approvedMembers.fold(0, (sum, m) => sum + m.allocatedShares);
+
+  int get remainingShares => fund.totalShares - filledShares;
+
+  bool get allAccountMembersAcceptedRules => approvedMembers
+      .where((m) => !m.isGuest)
+      .every((m) => m.hasAcceptedRules);
+
+  bool get canStart =>
+      !fund.isLocked &&
+      filledShares == fund.totalShares &&
+      allAccountMembersAcceptedRules;
+}
+
+/// Core rules from Section 01 (locked when the fund starts).
+abstract final class MandliCoreRules {
+  static const List<({String title, String detail})> items = [
+    (
+      title: 'Share',
+      detail: 'The unit of the fund. One person may hold 1 or 2 shares.',
+    ),
+    (
+      title: 'Cycles',
+      detail: 'Always equal to the number of shares, so each share wins once.',
+    ),
+    (
+      title: 'Two shares',
+      detail:
+          'Pays double each cycle, gets two draw entries, and receives the pot twice.',
+    ),
+    (
+      title: 'After winning',
+      detail: 'Keeps paying every instalment until the last cycle.',
+    ),
+    (
+      title: 'Draw',
+      detail: 'Opens only when every share for that cycle is confirmed or covered.',
+    ),
+    (
+      title: 'Changes',
+      detail: 'Amount, share count, and due day cannot be edited after start.',
+    ),
+  ];
+
+  static const String legalNotice =
+      'Mandli never touches money — it is a shared record-keeping register. '
+      'Check local laws (such as the Chit Funds Act, 1982) before collecting real money.';
+}
