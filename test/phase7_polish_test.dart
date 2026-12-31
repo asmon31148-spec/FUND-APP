@@ -16,8 +16,8 @@ class _OfflineLedgerRepository implements LedgerRepository {
   final LocalPreviewLedgerRepository _inner;
 
   @override
-  Future<FundLedgerSnapshot> getFundLedger(String fundId) =>
-      _inner.getFundLedger(fundId);
+  Future<FundLedgerSnapshot> getFundLedger(String fundId, {String? cycleId}) =>
+      _inner.getFundLedger(fundId, cycleId: cycleId);
 
   @override
   Stream<FundLedgerSnapshot> watchFundLedger(String fundId) =>
@@ -115,7 +115,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Mandli'), findsOneWidget);
+    expect(find.text('Orbit'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

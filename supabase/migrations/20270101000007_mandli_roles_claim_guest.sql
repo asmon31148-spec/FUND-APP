@@ -154,3 +154,35 @@ begin
   return v_fund.id;
 end;
 $$;
+
+-- 4. List unclaimed guest seats for a given invite code hash
+create or replace function public.list_unclaimed_guests(
+  p_invite_hash text
+)
+returns table (
+  membership_id uuid,
+  guest_name text,
+  share_count integer
+)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_fund_id uuid;
+begin
+  select id into v_fund_id from public.funds where invite_hash = p_invite_hash;
+  if not found then
+    raise exception 'Invalid invite code.';
+  end if;
+
+  return query
+  select m.id, m.guest_name, m.requested_shares
+  from public.memberships m
+  where m.fund_id = v_fund_id
+    and m.role = 'guest'
+    and m.user_id is null
+    and m.status = 'approved'
+  order by m.created_at;
+end;
+$$;

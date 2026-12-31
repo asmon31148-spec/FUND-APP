@@ -22,7 +22,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 1. Welcome / Sign in screen
-    expect(find.text('Mandli'), findsOneWidget);
+    expect(find.text('Orbit'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.text('Email me a link'), findsOneWidget);
 

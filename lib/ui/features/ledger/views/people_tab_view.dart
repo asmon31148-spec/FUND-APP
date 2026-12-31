@@ -1,3 +1,4 @@
+import 'package:mandli/domain/models/fund.dart';
 import 'package:mandli/domain/models/ledger.dart';
 import 'package:mandli/domain/models/protection.dart';
 import 'package:mandli/ui/core/theme/mandli_colors.dart';
@@ -25,6 +26,20 @@ class PeopleTabView extends StatelessWidget {
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
+            final isPrimaryHost =
+                viewModel.snapshot?.detail.currentMember?.role == FundRole.host;
+            FundMember? targetMember;
+            for (final m in viewModel.snapshot?.detail.members ?? const <FundMember>[]) {
+              if (m.id == payment.membershipId) {
+                targetMember = m;
+                break;
+              }
+            }
+            final canManageRole = isPrimaryHost &&
+                viewModel.fundRepository != null &&
+                targetMember != null &&
+                !targetMember.isGuest &&
+                targetMember.role != FundRole.host;
             final canConfirm = payment.status == PaymentStatus.claimed ||
                 (payment.isGuest && payment.status == PaymentStatus.due);
             final canReject = payment.status == PaymentStatus.claimed;
@@ -159,6 +174,40 @@ class PeopleTabView extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                   ],
+                  if (canManageRole) ...[
+                    const Divider(),
+                    const SizedBox(height: 10),
+                    MandliPillButton(
+                      label: targetMember.role == FundRole.coHost
+                          ? 'Remove co-host'
+                          : 'Name as co-host',
+                      backgroundColor: MandliColors.plum,
+                      isLoading: viewModel.isBusy,
+                      onPressed: () async {
+                        final ok = await viewModel.setCoHost(
+                          targetMember!.id,
+                          targetMember.role != FundRole.coHost,
+                        );
+                        if (ok && sheetContext.mounted) {
+                          Navigator.of(sheetContext).pop();
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    MandliPillButton(
+                      label: 'Transfer host',
+                      backgroundColor: MandliColors.ink,
+                      isLoading: viewModel.isBusy,
+                      onPressed: () async {
+                        final ok =
+                            await viewModel.transferHost(targetMember!.id);
+                        if (ok && sheetContext.mounted) {
+                          Navigator.of(sheetContext).pop();
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                   if (localError != null) ...[
                     const SizedBox(height: 10),
                     Text(
@@ -209,10 +258,17 @@ class PeopleTabView extends StatelessWidget {
         final p = item.payment;
         final (IconData icon, Color color, String label) = _rowStatus(item);
 
-        final canTap = isHost &&
-            (p.status == PaymentStatus.claimed ||
-                p.status.isPaidOrCovered ||
-                p.status == PaymentStatus.due);
+        final isPrimaryHost =
+            snapshot.detail.currentMember?.role == FundRole.host;
+        final canManageThisRow = isPrimaryHost &&
+            viewModel.fundRepository != null &&
+            !p.isGuest &&
+            p.memberUserId != snapshot.detail.currentUserId;
+        final canTap = canManageThisRow ||
+            (isHost &&
+                (p.status == PaymentStatus.claimed ||
+                    p.status.isPaidOrCovered ||
+                    p.status == PaymentStatus.due));
 
         return InkWell(
           onTap: canTap ? () => _openHostActionSheet(context, p) : null,

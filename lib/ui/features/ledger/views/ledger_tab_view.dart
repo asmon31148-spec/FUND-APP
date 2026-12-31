@@ -21,6 +21,111 @@ class LedgerTabView extends StatelessWidget {
   final bool canReturnDeposits;
   final Future<bool> Function(String depositId)? onReturnDeposit;
 
+  void _showDepositsSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: MandliColors.cream,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Security deposits',
+                  style: MandliTheme.headingStyle(fontSize: 20),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Separate from the pot · held by host until fund ends.',
+                  style: MandliTheme.bodyStyle(
+                    fontSize: 14,
+                    color: MandliColors.mutedText,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 320),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: deposits.length,
+                    separatorBuilder: (_, _) => const Divider(),
+                    itemBuilder: (context, idx) {
+                      final d = deposits[idx];
+                      final (IconData icon, Color color, String label) =
+                          switch (d.state) {
+                        DepositState.held => (
+                            Icons.shield_outlined,
+                            MandliColors.plum,
+                            'Held',
+                          ),
+                        DepositState.applied => (
+                            Icons.shield_rounded,
+                            MandliColors.amber,
+                            'Applied to late share',
+                          ),
+                        DepositState.returned => (
+                            Icons.check_circle_rounded,
+                            MandliColors.jade,
+                            'Returned',
+                          ),
+                      };
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Row(
+                          children: [
+                            Icon(icon, size: 20, color: color),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    d.memberName,
+                                    style: MandliTheme.bodyStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Text(
+                                    '$label · ${formatRupeesFromPaise(d.amountPaise)}',
+                                    style: MandliTheme.bodyStyle(
+                                      fontSize: 13,
+                                      color: color,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (canReturnDeposits &&
+                                d.state == DepositState.held &&
+                                onReturnDeposit != null)
+                              TextButton(
+                                onPressed: () async {
+                                  await onReturnDeposit!(d.id);
+                                  if (sheetContext.mounted) {
+                                    Navigator.of(sheetContext).pop();
+                                  }
+                                },
+                                child: const Text('Return'),
+                              ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (entries.isEmpty) {
@@ -42,50 +147,60 @@ class LedgerTabView extends StatelessWidget {
       separatorBuilder: (_, _) => const Divider(),
       itemBuilder: (context, index) {
         if (deposits.isNotEmpty && index == 0) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.shield_outlined,
-                  size: 22,
-                  color: MandliColors.plum,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Security deposits (separate ledger)',
-                        style: MandliTheme.bodyStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        '$heldCount of ${deposits.length} held · '
-                        '${formatRupeesFromPaise(heldTotalPaise)}',
-                        style: MandliTheme.bodyStyle(
-                          fontSize: 14,
-                          color: MandliColors.mutedText,
-                        ),
-                      ),
-                    ],
+          return InkWell(
+            onTap: () => _showDepositsSheet(context),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.shield_outlined,
+                    size: 22,
+                    color: MandliColors.plum,
                   ),
-                ),
-                if (canReturnDeposits && heldCount > 0 && onReturnDeposit != null)
-                  TextButton(
-                    onPressed: () async {
-                      for (final d in deposits) {
-                        if (d.state == DepositState.held) {
-                          await onReturnDeposit!(d.id);
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Security deposits (separate ledger)',
+                          style: MandliTheme.bodyStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          '$heldCount of ${deposits.length} held · '
+                          '${formatRupeesFromPaise(heldTotalPaise)} · Tap for list',
+                          style: MandliTheme.bodyStyle(
+                            fontSize: 14,
+                            color: MandliColors.mutedText,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (canReturnDeposits &&
+                      heldCount > 0 &&
+                      onReturnDeposit != null)
+                    TextButton(
+                      onPressed: () async {
+                        for (final d in deposits) {
+                          if (d.state == DepositState.held) {
+                            await onReturnDeposit!(d.id);
+                          }
                         }
-                      }
-                    },
-                    child: const Text('Return all'),
-                  ),
-              ],
+                      },
+                      child: const Text('Return all'),
+                    )
+                  else
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: MandliColors.mutedText,
+                    ),
+                ],
+              ),
             ),
           );
         }

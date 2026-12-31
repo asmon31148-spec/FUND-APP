@@ -8,7 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Contract for Phase 4 payments, confirmation, rejection, reversal, and realtime updates.
 abstract interface class LedgerRepository {
-  Future<FundLedgerSnapshot> getFundLedger(String fundId);
+  Future<FundLedgerSnapshot> getFundLedger(String fundId, {String? cycleId});
   Stream<FundLedgerSnapshot> watchFundLedger(String fundId);
 
   Future<void> claimPayment({
@@ -67,7 +67,10 @@ class SupabaseLedgerRepository implements LedgerRepository {
   final SupabaseClient _client;
 
   @override
-  Future<FundLedgerSnapshot> getFundLedger(String fundId) async {
+  Future<FundLedgerSnapshot> getFundLedger(
+    String fundId, {
+    String? cycleId,
+  }) async {
     final detail = await _fundRepository.getFundDetail(fundId);
     final memberMap = {for (final m in detail.members) m.id: m};
     final userNameMap = {
@@ -93,10 +96,20 @@ class SupabaseLedgerRepository implements LedgerRepository {
     }).toList(growable: false);
 
     FundCycle? activeCycle;
-    for (final c in cycles) {
-      if (c.status != CycleStatus.closed) {
-        activeCycle = c;
-        break;
+    if (cycleId != null) {
+      for (final c in cycles) {
+        if (c.id == cycleId) {
+          activeCycle = c;
+          break;
+        }
+      }
+    }
+    if (activeCycle == null) {
+      for (final c in cycles) {
+        if (c.status != CycleStatus.closed) {
+          activeCycle = c;
+          break;
+        }
       }
     }
     activeCycle ??= cycles.isNotEmpty ? cycles.last : null;
@@ -492,16 +505,29 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
   }
 
   @override
-  Future<FundLedgerSnapshot> getFundLedger(String fundId) async {
+  Future<FundLedgerSnapshot> getFundLedger(
+    String fundId, {
+    String? cycleId,
+  }) async {
     final detail = await _fundRepository.getFundDetail(fundId);
     await _ensureSeeded(fundId, detail);
 
     final cycles = List<FundCycle>.unmodifiable(_cycles[fundId] ?? const []);
     FundCycle? activeCycle;
-    for (final c in cycles) {
-      if (c.status != CycleStatus.closed) {
-        activeCycle = c;
-        break;
+    if (cycleId != null) {
+      for (final c in cycles) {
+        if (c.id == cycleId) {
+          activeCycle = c;
+          break;
+        }
+      }
+    }
+    if (activeCycle == null) {
+      for (final c in cycles) {
+        if (c.status != CycleStatus.closed) {
+          activeCycle = c;
+          break;
+        }
       }
     }
     activeCycle ??= cycles.isNotEmpty ? cycles.last : null;

@@ -81,6 +81,7 @@ class _HomeViewState extends State<HomeView> {
       final ledgerVm = FundLedgerViewModel(
         ledgerRepository: widget.ledgerRepository,
         protectionRepository: widget.protectionRepository,
+        fundRepository: widget.fundRepository,
         fundId: fund.id,
       );
       await Navigator.of(context).push<void>(
@@ -115,6 +116,7 @@ class _HomeViewState extends State<HomeView> {
       final ledgerVm = FundLedgerViewModel(
         ledgerRepository: widget.ledgerRepository,
         protectionRepository: widget.protectionRepository,
+        fundRepository: widget.fundRepository,
         fundId: fundId,
       );
       await Navigator.of(context).push<void>(

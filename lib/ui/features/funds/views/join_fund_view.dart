@@ -19,12 +19,34 @@ class _JoinFundViewState extends State<JoinFundView> {
   final _codeController = TextEditingController();
   int _shareCount = 1;
   bool _acceptedRules = false;
+  bool _claimGuestMode = false;
+  List<({String membershipId, String guestName, int shareCount})> _guests =
+      const [];
+  String? _selectedGuestId;
   String? _localError;
 
   @override
   void dispose() {
     _codeController.dispose();
     super.dispose();
+  }
+
+  Future<void> _lookupGuests() async {
+    final code = _codeController.text.trim();
+    if (code.length < 6) {
+      setState(() => _localError = 'Enter the 8-character invite code first.');
+      return;
+    }
+    setState(() => _localError = null);
+    final list = await widget.viewModel.listUnclaimedGuests(code);
+    if (!mounted) return;
+    setState(() {
+      _guests = list;
+      _selectedGuestId = list.isNotEmpty ? list.first.membershipId : null;
+      if (list.isEmpty && widget.viewModel.errorMessage == null) {
+        _localError = 'No unclaimed guest seats found for this code.';
+      }
+    });
   }
 
   Future<void> _submit() async {
@@ -37,13 +59,23 @@ class _JoinFundViewState extends State<JoinFundView> {
       setState(() => _localError = 'Accept the fund rules before joining.');
       return;
     }
+    if (_claimGuestMode && _selectedGuestId == null) {
+      setState(() => _localError = 'Find and select your guest name first.');
+      return;
+    }
 
     setState(() => _localError = null);
-    final fundId = await widget.viewModel.joinWithCode(
-      inviteCode: code,
-      shareCount: _shareCount,
-      acceptedRules: _acceptedRules,
-    );
+    final fundId = _claimGuestMode
+        ? await widget.viewModel.claimGuestSeat(
+            inviteCode: code,
+            membershipId: _selectedGuestId!,
+            acceptedRules: _acceptedRules,
+          )
+        : await widget.viewModel.joinWithCode(
+            inviteCode: code,
+            shareCount: _shareCount,
+            acceptedRules: _acceptedRules,
+          );
 
     if (!mounted) return;
     if (fundId != null) {
@@ -85,25 +117,70 @@ class _JoinFundViewState extends State<JoinFundView> {
                           counterText: '',
                         ),
                       ),
-                      const SizedBox(height: 20),
-                      Text(
-                        'How many shares?',
-                        style: MandliTheme.bodyStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      SegmentedButton<int>(
+                      const SizedBox(height: 16),
+                      SegmentedButton<bool>(
                         segments: const [
-                          ButtonSegment(value: 1, label: Text('1 share')),
-                          ButtonSegment(value: 2, label: Text('2 shares')),
+                          ButtonSegment(value: false, label: Text('New seat')),
+                          ButtonSegment(
+                            value: true,
+                            label: Text('Claim guest'),
+                          ),
                         ],
-                        selected: {_shareCount},
+                        selected: {_claimGuestMode},
                         onSelectionChanged: (values) {
-                          setState(() => _shareCount = values.first);
+                          setState(() {
+                            _claimGuestMode = values.first;
+                            _localError = null;
+                          });
                         },
                       ),
+                      const SizedBox(height: 16),
+                      if (!_claimGuestMode) ...[
+                        Text(
+                          'How many shares?',
+                          style: MandliTheme.bodyStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        SegmentedButton<int>(
+                          segments: const [
+                            ButtonSegment(value: 1, label: Text('1 share')),
+                            ButtonSegment(value: 2, label: Text('2 shares')),
+                          ],
+                          selected: {_shareCount},
+                          onSelectionChanged: (values) {
+                            setState(() => _shareCount = values.first);
+                          },
+                        ),
+                      ] else ...[
+                        OutlinedButton.icon(
+                          onPressed:
+                              widget.viewModel.isBusy ? null : _lookupGuests,
+                          icon: const Icon(Icons.search_rounded),
+                          label: const Text('Find my guest name'),
+                        ),
+                        if (_guests.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          for (final g in _guests)
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(
+                                _selectedGuestId == g.membershipId
+                                    ? Icons.radio_button_checked
+                                    : Icons.radio_button_off,
+                                color: MandliColors.plum,
+                              ),
+                              title: Text(
+                                '${g.guestName} · ${g.shareCount} ${g.shareCount == 1 ? 'share' : 'shares'}',
+                              ),
+                              onTap: () => setState(
+                                () => _selectedGuestId = g.membershipId,
+                              ),
+                            ),
+                        ],
+                      ],
                       const SizedBox(height: 20),
                       Text(
                         'Core rules (locked on start)',
@@ -124,7 +201,7 @@ class _JoinFundViewState extends State<JoinFundView> {
                         contentPadding: EdgeInsets.zero,
                         controlAffinity: ListTileControlAffinity.leading,
                         title: Text(
-                          'I agree to the Mandli fund rules',
+                          'I agree to the Orbit fund rules',
                           style: MandliTheme.bodyStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
@@ -158,7 +235,9 @@ class _JoinFundViewState extends State<JoinFundView> {
                       ],
                       const SizedBox(height: 20),
                       MandliPillButton(
-                        label: 'Agree & request to join',
+                        label: _claimGuestMode
+                            ? 'Agree & claim seat'
+                            : 'Agree & request to join',
                         backgroundColor: MandliColors.ink,
                         isLoading: widget.viewModel.isBusy,
                         onPressed: _submit,

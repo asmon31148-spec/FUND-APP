@@ -44,7 +44,7 @@ class _SignInViewState extends State<SignInView> {
                     children: [
                       const SizedBox(height: 12),
                       Text(
-                        'Mandli',
+                        'Orbit',
                         style: MandliTheme.headingStyle(
                           fontSize: 34,
                           color: MandliColors.plum,

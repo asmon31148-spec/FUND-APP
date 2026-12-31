@@ -89,4 +89,45 @@ class FundListViewModel extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  Future<List<({String membershipId, String guestName, int shareCount})>>
+      listUnclaimedGuests(String inviteCode) async {
+    _isBusy = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      return await _fundRepository.listUnclaimedGuests(inviteCode);
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('StateError: ', '');
+      return const [];
+    } finally {
+      _isBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<String?> claimGuestSeat({
+    required String inviteCode,
+    required String membershipId,
+    required bool acceptedRules,
+  }) async {
+    _isBusy = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      final fundId = await _fundRepository.claimGuestSeat(
+        inviteCode: inviteCode,
+        membershipId: membershipId,
+        acceptedRules: acceptedRules,
+      );
+      await loadFunds();
+      return fundId;
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('StateError: ', '');
+      return null;
+    } finally {
+      _isBusy = false;
+      notifyListeners();
+    }
+  }
 }

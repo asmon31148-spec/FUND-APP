@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:mandli/data/repositories/fund_repository.dart';
 import 'package:mandli/data/repositories/ledger_repository.dart';
 import 'package:mandli/data/repositories/protection_repository.dart';
 import 'package:mandli/domain/models/ledger.dart';
@@ -10,11 +11,13 @@ class FundLedgerViewModel extends ChangeNotifier {
   FundLedgerViewModel({
     required this._ledgerRepository,
     required this._protectionRepository,
+    this.fundRepository,
     required this.fundId,
   });
 
   final LedgerRepository _ledgerRepository;
   final ProtectionRepository _protectionRepository;
+  final FundRepository? fundRepository;
   final String fundId;
 
   StreamSubscription<FundLedgerSnapshot>? _subscription;
@@ -24,6 +27,9 @@ class FundLedgerViewModel extends ChangeNotifier {
 
   List<SecurityDeposit> _deposits = const [];
   List<SecurityDeposit> get deposits => _deposits;
+
+  String? _selectedCycleId;
+  String? get selectedCycleId => _selectedCycleId ?? _snapshot?.activeCycle?.id;
 
   bool _isLoading = true;
   bool get isLoading => _isLoading;
@@ -42,7 +48,12 @@ class FundLedgerViewModel extends ChangeNotifier {
 
     _subscription = _ledgerRepository.watchFundLedger(fundId).listen(
       (data) async {
-        _snapshot = data;
+        _snapshot = _selectedCycleId == null
+            ? data
+            : await _ledgerRepository.getFundLedger(
+                fundId,
+                cycleId: _selectedCycleId,
+              );
         try {
           _deposits = await _protectionRepository.listDeposits(fundId);
         } catch (_) {}
@@ -150,6 +161,38 @@ class FundLedgerViewModel extends ChangeNotifier {
         paymentId: paymentId,
       );
       _deposits = await _protectionRepository.listDeposits(fundId);
+    });
+  }
+
+  Future<void> selectCycle(String cycleId) async {
+    _selectedCycleId = cycleId;
+    await _runAction(() async {
+      _snapshot = await _ledgerRepository.getFundLedger(
+        fundId,
+        cycleId: cycleId,
+      );
+    });
+  }
+
+  Future<bool> setCoHost(String membershipId, bool isCoHost) async {
+    if (fundRepository == null) return false;
+    return _runAction(() async {
+      await fundRepository!.setCoHost(fundId, membershipId, isCoHost);
+      _snapshot = await _ledgerRepository.getFundLedger(
+        fundId,
+        cycleId: _selectedCycleId,
+      );
+    });
+  }
+
+  Future<bool> transferHost(String membershipId) async {
+    if (fundRepository == null) return false;
+    return _runAction(() async {
+      await fundRepository!.transferHost(fundId, membershipId);
+      _snapshot = await _ledgerRepository.getFundLedger(
+        fundId,
+        cycleId: _selectedCycleId,
+      );
     });
   }
 

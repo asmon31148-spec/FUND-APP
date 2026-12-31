@@ -78,13 +78,39 @@ class _FundShellViewState extends State<FundShellView> {
                   _ => _RulesTabView(fund: snapshot.detail.fund),
                 };
 
-                if (vm.errorMessage == null) return tabBody;
+                final showCycleBar =
+                    (_tabIndex == 0 || _tabIndex == 1 || _tabIndex == 3) &&
+                    snapshot.cycles.length > 1;
+
                 return Column(
                   children: [
-                    MandliOfflineBanner(
-                      message: vm.errorMessage!,
-                      onRetry: vm.startWatching,
-                    ),
+                    if (vm.errorMessage != null)
+                      MandliOfflineBanner(
+                        message: vm.errorMessage!,
+                        onRetry: vm.startWatching,
+                      ),
+                    if (showCycleBar)
+                      SizedBox(
+                        height: 46,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 6,
+                          ),
+                          itemCount: snapshot.cycles.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 8),
+                          itemBuilder: (context, idx) {
+                            final c = snapshot.cycles[idx];
+                            final selected = c.id == snapshot.activeCycle?.id;
+                            return ChoiceChip(
+                              label: Text('Cycle ${c.number}'),
+                              selected: selected,
+                              onSelected: (_) => vm.selectCycle(c.id),
+                            );
+                          },
+                        ),
+                      ),
                     Expanded(child: tabBody),
                   ],
                 );

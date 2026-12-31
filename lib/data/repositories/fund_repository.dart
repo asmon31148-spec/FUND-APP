@@ -38,6 +38,15 @@ abstract interface class FundRepository {
   Future<void> startFund(String fundId);
   Future<void> setCoHost(String fundId, String membershipId, bool isCoHost);
   Future<void> transferHost(String fundId, String newHostMembershipId);
+
+  Future<List<({String membershipId, String guestName, int shareCount})>>
+      listUnclaimedGuests(String inviteCode);
+
+  Future<String> claimGuestSeat({
+    required String inviteCode,
+    required String membershipId,
+    required bool acceptedRules,
+  });
 }
 
 /// Supabase-backed implementation using Phase 3 SECURITY DEFINER RPCs.
@@ -237,6 +246,41 @@ class SupabaseFundRepository implements FundRepository {
     await _client.rpc<void>(
       'transfer_host',
       params: {'p_new_host_membership_id': newHostMembershipId},
+    );
+  }
+
+  @override
+  Future<List<({String membershipId, String guestName, int shareCount})>>
+      listUnclaimedGuests(String inviteCode) async {
+    final hash = InviteCodeService.hashCodeValue(inviteCode);
+    final rows = await _client.rpc<List<dynamic>>(
+      'list_unclaimed_guests',
+      params: {'p_invite_hash': hash},
+    );
+    return rows.map((raw) {
+      final r = raw as Map<String, dynamic>;
+      return (
+        membershipId: r['membership_id'] as String,
+        guestName: (r['guest_name'] as String?) ?? 'Guest',
+        shareCount: (r['share_count'] as num?)?.toInt() ?? 1,
+      );
+    }).toList(growable: false);
+  }
+
+  @override
+  Future<String> claimGuestSeat({
+    required String inviteCode,
+    required String membershipId,
+    required bool acceptedRules,
+  }) async {
+    final hash = InviteCodeService.hashCodeValue(inviteCode);
+    return _client.rpc<String>(
+      'claim_guest_seat',
+      params: {
+        'p_invite_hash': hash,
+        'p_membership_id': membershipId,
+        'p_accept_rules': acceptedRules,
+      },
     );
   }
 
@@ -626,6 +670,70 @@ class LocalPreviewFundRepository implements FundRepository {
       allocatedShares: target.allocatedShares,
       acceptedRulesAt: target.acceptedRulesAt,
     );
+  }
+
+  @override
+  Future<List<({String membershipId, String guestName, int shareCount})>>
+      listUnclaimedGuests(String inviteCode) async {
+    final hash = InviteCodeService.hashCodeValue(inviteCode);
+    String? matchedFundId;
+    for (final entry in _inviteHashes.entries) {
+      if (entry.value == hash) {
+        matchedFundId = entry.key;
+        break;
+      }
+    }
+    if (matchedFundId == null) throw StateError('Invalid invite code.');
+    return (_members[matchedFundId] ?? const [])
+        .where((m) => m.isGuest && m.status == MembershipStatus.approved)
+        .map(
+          (m) => (
+            membershipId: m.id,
+            guestName: m.displayName,
+            shareCount: m.allocatedShares,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  @override
+  Future<String> claimGuestSeat({
+    required String inviteCode,
+    required String membershipId,
+    required bool acceptedRules,
+  }) async {
+    if (!acceptedRules) {
+      throw StateError('You must accept the fund rules to claim a seat.');
+    }
+    final hash = InviteCodeService.hashCodeValue(inviteCode);
+    String? matchedFundId;
+    for (final entry in _inviteHashes.entries) {
+      if (entry.value == hash) {
+        matchedFundId = entry.key;
+        break;
+      }
+    }
+    if (matchedFundId == null) throw StateError('Invalid invite code.');
+
+    final uid = _currentUserIdProvider();
+    final mems = _members[matchedFundId]!;
+    final idx = mems.indexWhere((m) => m.id == membershipId && m.isGuest);
+    if (idx == -1) throw StateError('Guest seat not found.');
+    final target = mems[idx];
+    final userName = _currentUserNameProvider().trim();
+
+    mems[idx] = FundMember(
+      id: target.id,
+      fundId: target.fundId,
+      userId: uid,
+      displayName: userName.isEmpty ? target.displayName : userName,
+      role: FundRole.member,
+      status: MembershipStatus.approved,
+      requestedShares: target.requestedShares,
+      allocatedShares: target.allocatedShares,
+      acceptedRulesAt: DateTime.now(),
+    );
+    return matchedFundId;
   }
 
   /// Helper for testing rule-lock enforcement in local mode.

@@ -122,7 +122,7 @@ class _MandliAppState extends State<MandliApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Mandli',
+      title: 'Orbit',
       debugShowCheckedModeBanner: false,
       theme: MandliTheme.light(),
       home: ListenableBuilder(

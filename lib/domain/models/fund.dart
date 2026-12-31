@@ -177,6 +177,6 @@ abstract final class MandliCoreRules {
   ];
 
   static const String legalNotice =
-      'Mandli never touches money — it is a shared record-keeping register. '
+      'Orbit never touches money — it is a shared record-keeping register. '
       'Check local laws (such as the Chit Funds Act, 1982) before collecting real money.';
 }
