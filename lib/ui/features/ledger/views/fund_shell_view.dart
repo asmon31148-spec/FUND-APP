@@ -1,0 +1,167 @@
+import 'package:mandli/domain/models/fund.dart';
+import 'package:mandli/ui/core/theme/mandli_colors.dart';
+import 'package:mandli/ui/core/theme/mandli_theme.dart';
+import 'package:mandli/ui/core/utils/currency_format.dart';
+import 'package:mandli/ui/features/ledger/view_models/fund_ledger_view_model.dart';
+import 'package:mandli/ui/features/ledger/views/ledger_tab_view.dart';
+import 'package:mandli/ui/features/ledger/views/people_tab_view.dart';
+import 'package:mandli/ui/features/ledger/views/ring_tab_view.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Section 03 5-tab active fund shell: Ring · People · Ledger · Draw · Rules.
+class FundShellView extends StatefulWidget {
+  const FundShellView({super.key, required this.viewModel});
+
+  final FundLedgerViewModel viewModel;
+
+  @override
+  State<FundShellView> createState() => _FundShellViewState();
+}
+
+class _FundShellViewState extends State<FundShellView> {
+  int _tabIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.viewModel.startWatching();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        title: ListenableBuilder(
+          listenable: widget.viewModel,
+          builder: (context, _) {
+            final name = widget.viewModel.snapshot?.detail.fund.name ?? 'Fund';
+            return Text(name, style: MandliTheme.headingStyle(fontSize: 22));
+          },
+        ),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: ListenableBuilder(
+              listenable: widget.viewModel,
+              builder: (context, _) {
+                final vm = widget.viewModel;
+                if (vm.isLoading && vm.snapshot == null) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final snapshot = vm.snapshot;
+                if (snapshot == null) {
+                  return Center(
+                    child: Text(
+                      vm.errorMessage ?? 'Could not load fund.',
+                      style: MandliTheme.bodyStyle(color: MandliColors.red),
+                    ),
+                  );
+                }
+
+                return switch (_tabIndex) {
+                  0 => RingTabView(viewModel: vm),
+                  1 => PeopleTabView(viewModel: vm),
+                  2 => LedgerTabView(entries: snapshot.auditEntries),
+                  3 => Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          'Draw unlocks in Phase 5 once every share in this cycle is confirmed.',
+                          textAlign: TextAlign.center,
+                          style: MandliTheme.bodyStyle(
+                            color: MandliColors.mutedText,
+                          ),
+                        ),
+                      ),
+                    ),
+                  _ => _RulesTabView(fund: snapshot.detail.fund),
+                };
+              },
+            ),
+          ),
+        ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tabIndex,
+        onDestinationSelected: (i) => setState(() => _tabIndex = i),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.donut_large_outlined),
+            selectedIcon: Icon(Icons.donut_large_rounded),
+            label: 'Ring',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.group_outlined),
+            selectedIcon: Icon(Icons.group_rounded),
+            label: 'People',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.receipt_long_outlined),
+            selectedIcon: Icon(Icons.receipt_long_rounded),
+            label: 'Ledger',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.casino_outlined),
+            selectedIcon: Icon(Icons.casino_rounded),
+            label: 'Draw',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.gavel_outlined),
+            selectedIcon: Icon(Icons.gavel_rounded),
+            label: 'Rules',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RulesTabView extends StatelessWidget {
+  const _RulesTabView({required this.fund});
+
+  final Fund fund;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.lock_rounded, size: 18, color: MandliColors.jade),
+            const SizedBox(width: 6),
+            Text(
+              'Locked · ${formatRupeesFromPaise(fund.instalmentPaise)} × '
+              '${fund.totalShares} shares · Due day ${fund.dueDay}',
+              style: MandliTheme.bodyStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: MandliColors.jade,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        for (final rule in MandliCoreRules.items) ...[
+          Text(
+            rule.title,
+            style: MandliTheme.headingStyle(fontSize: 16),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            rule.detail,
+            style: MandliTheme.bodyStyle(
+              fontSize: 14,
+              color: MandliColors.mutedText,
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+}

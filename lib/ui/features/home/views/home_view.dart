@@ -1,4 +1,5 @@
 import 'package:mandli/data/repositories/fund_repository.dart';
+import 'package:mandli/data/repositories/ledger_repository.dart';
 import 'package:mandli/domain/models/fund.dart';
 import 'package:mandli/ui/core/theme/mandli_colors.dart';
 import 'package:mandli/ui/core/theme/mandli_theme.dart';
@@ -11,6 +12,8 @@ import 'package:mandli/ui/features/funds/view_models/fund_lobby_view_model.dart'
 import 'package:mandli/ui/features/funds/views/create_fund_view.dart';
 import 'package:mandli/ui/features/funds/views/fund_lobby_view.dart';
 import 'package:mandli/ui/features/funds/views/join_fund_view.dart';
+import 'package:mandli/ui/features/ledger/view_models/fund_ledger_view_model.dart';
+import 'package:mandli/ui/features/ledger/views/fund_shell_view.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Home ("My funds") screen wired to Phase 3 create, join, and fund lobby flows.
@@ -19,10 +22,12 @@ class HomeView extends StatefulWidget {
     super.key,
     required this.authViewModel,
     required this.fundRepository,
+    required this.ledgerRepository,
   });
 
   final AuthViewModel authViewModel;
   final FundRepository fundRepository;
+  final LedgerRepository ledgerRepository;
 
   @override
   State<HomeView> createState() => _HomeViewState();
@@ -63,6 +68,26 @@ class _HomeViewState extends State<HomeView> {
     );
     if (fundId != null && mounted) {
       await _openFundLobby(fundId);
+    }
+  }
+
+  Future<void> _openFund(Fund fund) async {
+    if (fund.isLocked) {
+      final ledgerVm = FundLedgerViewModel(
+        ledgerRepository: widget.ledgerRepository,
+        fundId: fund.id,
+      );
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => FundShellView(viewModel: ledgerVm),
+        ),
+      );
+      ledgerVm.dispose();
+      if (mounted) {
+        await _fundListViewModel.loadFunds();
+      }
+    } else {
+      await _openFundLobby(fund.id);
     }
   }
 
@@ -220,8 +245,7 @@ class _HomeViewState extends State<HomeView> {
                                             final fund = funds[index];
                                             return _FundRow(
                                               fund: fund,
-                                              onTap: () =>
-                                                  _openFundLobby(fund.id),
+                                              onTap: () => _openFund(fund),
                                             );
                                           },
                                         ),

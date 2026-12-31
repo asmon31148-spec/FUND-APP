@@ -1,0 +1,184 @@
+import 'package:mandli/domain/models/fund.dart';
+
+enum CycleStatus {
+  collecting,
+  drawn,
+  paidOut,
+  closed;
+
+  static CycleStatus fromString(String value) {
+    return switch (value) {
+      'drawn' => CycleStatus.drawn,
+      'paid_out' => CycleStatus.paidOut,
+      'closed' => CycleStatus.closed,
+      _ => CycleStatus.collecting,
+    };
+  }
+}
+
+enum PaymentStatus {
+  due,
+  claimed,
+  confirmed,
+  coveredDeposit,
+  coveredGuarantor,
+  reversed;
+
+  static PaymentStatus fromString(String value) {
+    return switch (value) {
+      'claimed' => PaymentStatus.claimed,
+      'confirmed' => PaymentStatus.confirmed,
+      'covered_deposit' => PaymentStatus.coveredDeposit,
+      'covered_guarantor' => PaymentStatus.coveredGuarantor,
+      'reversed' => PaymentStatus.reversed,
+      _ => PaymentStatus.due,
+    };
+  }
+
+  bool get isPaidOrCovered =>
+      this == PaymentStatus.confirmed ||
+      this == PaymentStatus.coveredDeposit ||
+      this == PaymentStatus.coveredGuarantor;
+}
+
+class FundCycle {
+  const FundCycle({
+    required this.id,
+    required this.fundId,
+    required this.number,
+    required this.dueDate,
+    required this.status,
+  });
+
+  final String id;
+  final String fundId;
+  final int number;
+  final DateTime dueDate;
+  final CycleStatus status;
+}
+
+class SharePayment {
+  const SharePayment({
+    required this.id,
+    required this.fundId,
+    required this.cycleId,
+    required this.shareId,
+    required this.membershipId,
+    required this.memberName,
+    required this.memberUserId,
+    required this.isGuest,
+    required this.status,
+    required this.source,
+    this.reference,
+    this.rejectionReason,
+    this.confirmedAt,
+  });
+
+  final String id;
+  final String fundId;
+  final String cycleId;
+  final String shareId;
+  final String membershipId;
+  final String memberName;
+  final String? memberUserId;
+  final bool isGuest;
+  final PaymentStatus status;
+  final String source;
+  final String? reference;
+  final String? rejectionReason;
+  final DateTime? confirmedAt;
+
+  /// Calculates days late relative to midnight IST (UTC+05:30).
+  int daysLate({DateTime? nowUtc}) {
+    if (status.isPaidOrCovered || status == PaymentStatus.claimed) return 0;
+    final ist = (nowUtc ?? DateTime.now().toUtc()).add(
+      const Duration(hours: 5, minutes: 30),
+    );
+    final istDate = DateTime.utc(ist.year, ist.month, ist.day);
+    final dueOnly = DateTime.utc(dueDateYear, dueDateMonth, dueDateDay);
+    return istDate.difference(dueOnly).inDays;
+  }
+
+  int get dueDateYear => _dueDateYear;
+  int get dueDateMonth => _dueDateMonth;
+  int get dueDateDay => _dueDateDay;
+  static const int _dueDateYear = 2027;
+  static const int _dueDateMonth = 1;
+  static const int _dueDateDay = 1;
+}
+
+/// Payment paired with its cycle due date for accurate IST late calculation.
+class CycleSharePayment {
+  const CycleSharePayment({required this.payment, required this.dueDate});
+
+  final SharePayment payment;
+  final DateTime dueDate;
+
+  /// Positive = days late, 0 = due today, negative = days until due.
+  int daysRelativeToDue({DateTime? nowUtc}) {
+    final ist = (nowUtc ?? DateTime.now().toUtc()).add(
+      const Duration(hours: 5, minutes: 30),
+    );
+    final istDate = DateTime.utc(ist.year, ist.month, ist.day);
+    final dueOnly = DateTime.utc(dueDate.year, dueDate.month, dueDate.day);
+    return istDate.difference(dueOnly).inDays;
+  }
+
+  bool isLate({DateTime? nowUtc}) =>
+      !payment.status.isPaidOrCovered &&
+      payment.status != PaymentStatus.claimed &&
+      daysRelativeToDue(nowUtc: nowUtc) > 0;
+
+  /// Sort priority on People screen: Late (0), Awaiting/Claimed/Due (1), Paid (2).
+  int sortPriority({DateTime? nowUtc}) {
+    if (payment.status.isPaidOrCovered) return 2;
+    if (isLate(nowUtc: nowUtc)) return 0;
+    return 1;
+  }
+}
+
+class AuditEntry {
+  const AuditEntry({
+    required this.id,
+    required this.fundId,
+    required this.action,
+    required this.createdAt,
+    this.actorName,
+    this.summary,
+  });
+
+  final String id;
+  final String fundId;
+  final String action;
+  final DateTime createdAt;
+  final String? actorName;
+  final String? summary;
+}
+
+class FundLedgerSnapshot {
+  const FundLedgerSnapshot({
+    required this.detail,
+    required this.cycles,
+    required this.activeCycle,
+    required this.payments,
+    required this.auditEntries,
+  });
+
+  final FundDetail detail;
+  final List<FundCycle> cycles;
+  final FundCycle? activeCycle;
+  final List<SharePayment> payments;
+  final List<AuditEntry> auditEntries;
+
+  int get confirmedCount =>
+      payments.where((p) => p.status.isPaidOrCovered).length;
+
+  int get claimedCount =>
+      payments.where((p) => p.status == PaymentStatus.claimed).length;
+
+  int get collectedPaise => confirmedCount * detail.fund.instalmentPaise;
+
+  List<SharePayment> get myPayments => payments
+      .where((p) => p.memberUserId == detail.currentUserId)
+      .toList(growable: false);
+}

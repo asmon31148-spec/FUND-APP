@@ -1,5 +1,6 @@
 import 'package:mandli/data/repositories/auth_repository.dart';
 import 'package:mandli/data/repositories/fund_repository.dart';
+import 'package:mandli/data/repositories/ledger_repository.dart';
 import 'package:mandli/data/services/supabase_config.dart';
 import 'package:mandli/ui/core/theme/mandli_theme.dart';
 import 'package:mandli/ui/features/auth/view_models/auth_view_model.dart';
@@ -15,6 +16,7 @@ Future<void> main() async {
 
   late final AuthRepository authRepository;
   late final FundRepository fundRepository;
+  late final LedgerRepository ledgerRepository;
 
   if (SupabaseConfig.isConfigured) {
     await Supabase.initialize(
@@ -23,13 +25,19 @@ Future<void> main() async {
     );
     authRepository = SupabaseAuthRepository();
     fundRepository = SupabaseFundRepository();
+    ledgerRepository = SupabaseLedgerRepository(fundRepository: fundRepository);
   } else {
     final prefs = await SharedPreferences.getInstance();
     authRepository = LocalPreviewAuthRepository(prefs: prefs);
-    fundRepository = LocalPreviewFundRepository(
+    final previewFundRepo = LocalPreviewFundRepository(
       currentUserIdProvider: () => authRepository.currentUser?.id ?? '',
       currentUserNameProvider: () =>
           authRepository.currentUser?.displayName ?? '',
+    );
+    fundRepository = previewFundRepo;
+    ledgerRepository = LocalPreviewLedgerRepository(
+      fundRepository: previewFundRepo,
+      currentUserIdProvider: () => authRepository.currentUser?.id ?? '',
     );
   }
 
@@ -37,6 +45,7 @@ Future<void> main() async {
     MandliApp(
       authRepository: authRepository,
       fundRepository: fundRepository,
+      ledgerRepository: ledgerRepository,
       isSupabaseConfigured: SupabaseConfig.isConfigured,
     ),
   );
@@ -47,11 +56,13 @@ class MandliApp extends StatefulWidget {
     super.key,
     required this.authRepository,
     this.fundRepository,
+    this.ledgerRepository,
     required this.isSupabaseConfigured,
   });
 
   final AuthRepository authRepository;
   final FundRepository? fundRepository;
+  final LedgerRepository? ledgerRepository;
   final bool isSupabaseConfigured;
 
   @override
@@ -61,6 +72,7 @@ class MandliApp extends StatefulWidget {
 class _MandliAppState extends State<MandliApp> {
   late final AuthViewModel _authViewModel;
   late final FundRepository _fundRepository;
+  late final LedgerRepository _ledgerRepository;
 
   @override
   void initState() {
@@ -69,11 +81,15 @@ class _MandliAppState extends State<MandliApp> {
       authRepository: widget.authRepository,
       isSupabaseConfigured: widget.isSupabaseConfigured,
     );
-    _fundRepository = widget.fundRepository ??
-        LocalPreviewFundRepository(
+    final previewFundRepo = LocalPreviewFundRepository(
+      currentUserIdProvider: () => _authViewModel.user?.id ?? '',
+      currentUserNameProvider: () => _authViewModel.user?.displayName ?? '',
+    );
+    _fundRepository = widget.fundRepository ?? previewFundRepo;
+    _ledgerRepository = widget.ledgerRepository ??
+        LocalPreviewLedgerRepository(
+          fundRepository: previewFundRepo,
           currentUserIdProvider: () => _authViewModel.user?.id ?? '',
-          currentUserNameProvider: () =>
-              _authViewModel.user?.displayName ?? '',
         );
   }
 
@@ -101,6 +117,7 @@ class _MandliAppState extends State<MandliApp> {
           return HomeView(
             authViewModel: _authViewModel,
             fundRepository: _fundRepository,
+            ledgerRepository: _ledgerRepository,
           );
         },
       ),
