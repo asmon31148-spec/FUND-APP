@@ -167,17 +167,43 @@ class _CreateFundViewState extends State<CreateFundView> {
                     keyboardType: TextInputType.number,
                     onChanged: (_) => setState(() {}),
                     decoration: const InputDecoration(
-                      labelText: 'Instalment (₹)',
+                      labelText: 'Monthly instalment (₹)',
+                      hintText: '500',
                       prefixText: '₹',
                     ),
                   ),
                   const SizedBox(height: 16),
+                  Text(
+                    'Duration (1 share = 1 month)',
+                    style: MandliTheme.bodyStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final months in [4, 6, 10, 12])
+                        ChoiceChip(
+                          label: Text('$months mo'),
+                          selected: _totalShares == months,
+                          onSelected: (_) {
+                            setState(() {
+                              _sharesController.text = '$months';
+                            });
+                          },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: _sharesController,
                     keyboardType: TextInputType.number,
                     onChanged: (_) => setState(() {}),
                     decoration: const InputDecoration(
-                      labelText: 'Number of shares',
+                      labelText: 'Custom duration / total shares',
+                      hintText: '10',
                     ),
                   ),
                   const SizedBox(height: 16),

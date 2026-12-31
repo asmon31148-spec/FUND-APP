@@ -109,6 +109,36 @@ class FundLobbyViewModel extends ChangeNotifier {
     });
   }
 
+  Future<bool> updateDraftFund({
+    required String name,
+    required int instalmentPaise,
+    required int totalShares,
+    required int dueDay,
+  }) async {
+    var ok = false;
+    await _runBusy(() async {
+      await _fundRepository.updateDraftFund(
+        fundId: fundId,
+        name: name,
+        instalmentPaise: instalmentPaise,
+        totalShares: totalShares,
+        dueDay: dueDay,
+      );
+      _detail = await _fundRepository.getFundDetail(fundId);
+      ok = true;
+    });
+    return ok;
+  }
+
+  Future<bool> deleteDraftFund() async {
+    var deleted = false;
+    await _runBusy(() async {
+      await _fundRepository.deleteDraftFund(fundId);
+      deleted = true;
+    });
+    return deleted;
+  }
+
   Future<void> _runBusy(Future<void> Function() action) async {
     _isBusy = true;
     _errorMessage = null;

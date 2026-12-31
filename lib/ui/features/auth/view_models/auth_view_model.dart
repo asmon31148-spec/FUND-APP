@@ -86,6 +86,40 @@ class AuthViewModel extends ChangeNotifier {
     });
   }
 
+  Future<void> signInWithPassword(String email, String password) async {
+    final cleaned = email.trim();
+    if (cleaned.isEmpty || !cleaned.contains('@')) {
+      _errorMessage = 'Enter a valid email address.';
+      notifyListeners();
+      return;
+    }
+    if (password.length < 6) {
+      _errorMessage = 'Password must be at least 6 characters.';
+      notifyListeners();
+      return;
+    }
+    await _runAction(() async {
+      await _authRepository.signInWithPassword(cleaned, password);
+    });
+  }
+
+  Future<void> signUpWithPassword(String email, String password) async {
+    final cleaned = email.trim();
+    if (cleaned.isEmpty || !cleaned.contains('@')) {
+      _errorMessage = 'Enter a valid email address.';
+      notifyListeners();
+      return;
+    }
+    if (password.length < 6) {
+      _errorMessage = 'Password must be at least 6 characters.';
+      notifyListeners();
+      return;
+    }
+    await _runAction(() async {
+      await _authRepository.signUpWithPassword(cleaned, password);
+    });
+  }
+
   Future<bool> saveDisplayName(String displayName) async {
     final cleaned = displayName.trim();
     if (cleaned.isEmpty) {

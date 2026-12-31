@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:mandli/data/services/invite_code_service.dart';
 import 'package:mandli/domain/models/fund.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Contract for Phase 3 fund creation, invites, joining, guests, and start.
@@ -47,6 +48,16 @@ abstract interface class FundRepository {
     required String membershipId,
     required bool acceptedRules,
   });
+
+  Future<void> updateDraftFund({
+    required String fundId,
+    required String name,
+    required int instalmentPaise,
+    required int totalShares,
+    required int dueDay,
+  });
+
+  Future<void> deleteDraftFund(String fundId);
 }
 
 /// Supabase-backed implementation using Phase 3 SECURITY DEFINER RPCs.
@@ -121,8 +132,27 @@ class SupabaseFundRepository implements FundRepository {
       fund: fund,
       members: members,
       currentUserId: _uid,
-      latestInviteCode: _cachedInviteCodes[fundId],
+      latestInviteCode: _cachedInviteCodes[fundId] ?? await _loadSavedInviteCode(fundId),
     );
+  }
+
+  Future<String?> _loadSavedInviteCode(String fundId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString('orbit_invite_$fundId');
+      if (saved != null) _cachedInviteCodes[fundId] = saved;
+      return saved;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _saveInviteCode(String fundId, String code) async {
+    _cachedInviteCodes[fundId] = code;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('orbit_invite_$fundId', code);
+    } catch (_) {}
   }
 
   @override
@@ -148,7 +178,7 @@ class SupabaseFundRepository implements FundRepository {
       },
     );
 
-    _cachedInviteCodes[fundId] = code;
+    await _saveInviteCode(fundId, code);
     return (fundId: fundId, inviteCode: code);
   }
 
@@ -160,7 +190,7 @@ class SupabaseFundRepository implements FundRepository {
       'reset_invite_code',
       params: {'p_fund_id': fundId, 'p_new_invite_hash': hash},
     );
-    _cachedInviteCodes[fundId] = code;
+    await _saveInviteCode(fundId, code);
     return code;
   }
 
@@ -281,6 +311,34 @@ class SupabaseFundRepository implements FundRepository {
         'p_membership_id': membershipId,
         'p_accept_rules': acceptedRules,
       },
+    );
+  }
+
+  @override
+  Future<void> updateDraftFund({
+    required String fundId,
+    required String name,
+    required int instalmentPaise,
+    required int totalShares,
+    required int dueDay,
+  }) async {
+    await _client.rpc<void>(
+      'update_draft_fund',
+      params: {
+        'p_fund_id': fundId,
+        'p_name': name.trim(),
+        'p_instalment_paise': instalmentPaise,
+        'p_total_shares': totalShares,
+        'p_due_day': dueDay,
+      },
+    );
+  }
+
+  @override
+  Future<void> deleteDraftFund(String fundId) async {
+    await _client.rpc<void>(
+      'delete_draft_fund',
+      params: {'p_fund_id': fundId},
     );
   }
 
@@ -734,6 +792,54 @@ class LocalPreviewFundRepository implements FundRepository {
       acceptedRulesAt: DateTime.now(),
     );
     return matchedFundId;
+  }
+
+  @override
+  Future<void> updateDraftFund({
+    required String fundId,
+    required String name,
+    required int instalmentPaise,
+    required int totalShares,
+    required int dueDay,
+  }) async {
+    final detail = await getFundDetail(fundId);
+    if (!detail.isCurrentUserHost) {
+      throw StateError('Only host or co-host can edit this fund.');
+    }
+    if (detail.fund.isLocked) {
+      throw StateError('Rules are locked once the fund has started.');
+    }
+    if (totalShares < max(2, detail.filledShares)) {
+      throw StateError(
+        'Total shares cannot be less than allocated shares (${detail.filledShares}).',
+      );
+    }
+    _funds[fundId] = Fund(
+      id: detail.fund.id,
+      name: name.trim(),
+      status: detail.fund.status,
+      instalmentPaise: instalmentPaise,
+      totalShares: totalShares,
+      dueDay: dueDay,
+      maxSharesPerMember: detail.fund.maxSharesPerMember,
+      createdBy: detail.fund.createdBy,
+      startedAt: detail.fund.startedAt,
+    );
+  }
+
+  @override
+  Future<void> deleteDraftFund(String fundId) async {
+    final detail = await getFundDetail(fundId);
+    if (!detail.isCurrentUserHost) {
+      throw StateError('Only host or co-host can delete this fund.');
+    }
+    if (detail.fund.isLocked) {
+      throw StateError('Cannot delete a fund after it has started.');
+    }
+    _funds.remove(fundId);
+    _members.remove(fundId);
+    _inviteCodes.remove(fundId);
+    _inviteHashes.remove(fundId);
   }
 
   /// Helper for testing rule-lock enforcement in local mode.

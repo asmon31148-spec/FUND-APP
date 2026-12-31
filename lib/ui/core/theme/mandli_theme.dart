@@ -69,6 +69,15 @@ abstract final class MandliTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: MandliColors.surface,
+        hintStyle: bodyStyle(
+          fontSize: 15,
+          color: MandliColors.mutedText.withValues(alpha: 0.45),
+        ),
+        labelStyle: bodyStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
+          color: MandliColors.mutedText,
+        ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,

@@ -1,11 +1,11 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:mandli/ui/core/theme/mandli_colors.dart';
 import 'package:mandli/ui/core/theme/mandli_theme.dart';
 import 'package:mandli/ui/core/widgets/mandli_pill_button.dart';
 import 'package:mandli/ui/core/widgets/mandli_ring.dart';
 import 'package:mandli/ui/features/auth/view_models/auth_view_model.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// Welcome & Sign-in screen (Section 03 & 06).
+/// Welcome & Sign-in screen with in-app Email/Password auth + Google Sign-In.
 class SignInView extends StatefulWidget {
   const SignInView({super.key, required this.viewModel});
 
@@ -17,12 +17,23 @@ class SignInView extends StatefulWidget {
 
 class _SignInViewState extends State<SignInView> {
   final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
   bool _showEmailForm = false;
+  bool _isSignUp = false;
 
   @override
   void dispose() {
     _emailController.dispose();
+    _passwordController.dispose();
     super.dispose();
+  }
+
+  void _submitEmailPassword(AuthViewModel vm) {
+    if (_isSignUp) {
+      vm.signUpWithPassword(_emailController.text, _passwordController.text);
+    } else {
+      vm.signInWithPassword(_emailController.text, _passwordController.text);
+    }
   }
 
   @override
@@ -116,18 +127,9 @@ class _SignInViewState extends State<SignInView> {
                         ),
                         const SizedBox(height: 16),
                       ],
-                      MandliPillButton(
-                        label: 'Continue with Google',
-                        backgroundColor: MandliColors.ink,
-                        foregroundColor: MandliColors.surface,
-                        icon: Icons.login_rounded,
-                        isLoading: vm.isBusy,
-                        onPressed: vm.signInWithGoogle,
-                      ),
-                      const SizedBox(height: 12),
-                      if (!_showEmailForm)
+                      if (!_showEmailForm) ...[
                         MandliPillButton(
-                          label: 'Email me a link',
+                          label: 'Sign in with Email',
                           backgroundColor: MandliColors.plum,
                           foregroundColor: MandliColors.surface,
                           icon: Icons.mail_outline_rounded,
@@ -136,32 +138,63 @@ class _SignInViewState extends State<SignInView> {
                             vm.clearError();
                             setState(() => _showEmailForm = true);
                           },
-                        )
-                      else ...[
+                        ),
+                        const SizedBox(height: 12),
+                        MandliPillButton(
+                          label: 'Continue with Google',
+                          backgroundColor: MandliColors.ink,
+                          foregroundColor: MandliColors.surface,
+                          icon: Icons.login_rounded,
+                          isLoading: vm.isBusy,
+                          onPressed: vm.signInWithGoogle,
+                        ),
+                      ] else ...[
+                        SegmentedButton<bool>(
+                          segments: const [
+                            ButtonSegment(value: false, label: Text('Sign in')),
+                            ButtonSegment(
+                              value: true,
+                              label: Text('Create account'),
+                            ),
+                          ],
+                          selected: {_isSignUp},
+                          onSelectionChanged: (v) {
+                            vm.clearError();
+                            setState(() => _isSignUp = v.first);
+                          },
+                        ),
+                        const SizedBox(height: 14),
                         TextField(
                           controller: _emailController,
                           keyboardType: TextInputType.emailAddress,
                           autofillHints: const [AutofillHints.email],
-                          textInputAction: TextInputAction.done,
-                          onSubmitted: (_) =>
-                              vm.sendMagicLink(_emailController.text),
+                          textInputAction: TextInputAction.next,
                           decoration: const InputDecoration(
                             labelText: 'Email address',
                             hintText: 'you@example.com',
                           ),
                         ),
                         const SizedBox(height: 12),
+                        TextField(
+                          controller: _passwordController,
+                          obscureText: true,
+                          autofillHints: const [AutofillHints.password],
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => _submitEmailPassword(vm),
+                          decoration: const InputDecoration(
+                            labelText: 'Password',
+                            hintText: 'At least 6 characters',
+                          ),
+                        ),
+                        const SizedBox(height: 16),
                         MandliPillButton(
-                          label: vm.isSupabaseConfigured
-                              ? 'Send sign-in link'
-                              : 'Continue with email',
+                          label: _isSignUp ? 'Create account' : 'Sign in',
                           backgroundColor: MandliColors.plum,
                           foregroundColor: MandliColors.surface,
                           isLoading: vm.isBusy,
-                          onPressed: () =>
-                              vm.sendMagicLink(_emailController.text),
+                          onPressed: () => _submitEmailPassword(vm),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 6),
                         TextButton(
                           onPressed: () {
                             vm.clearError();

@@ -23,16 +23,18 @@ void main() {
 
     // 1. Welcome / Sign in screen
     expect(find.text('Orbit'), findsOneWidget);
+    expect(find.text('Sign in with Email'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
-    expect(find.text('Email me a link'), findsOneWidget);
 
-    // 2. Email sign-in flow
-    await tester.tap(find.text('Email me a link'));
+    // 2. In-app Email + Password sign-in flow
+    await tester.tap(find.text('Sign in with Email'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'riya@example.com');
-    await tester.ensureVisible(find.text('Continue with email'));
-    await tester.tap(find.text('Continue with email'));
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'riya@example.com');
+    await tester.enterText(fields.at(1), 'secret123');
+    await tester.ensureVisible(find.text('Sign in').last);
+    await tester.tap(find.text('Sign in').last);
     await tester.pumpAndSettle();
 
     // 3. Profile name screen
@@ -46,13 +48,15 @@ void main() {
     expect(find.text('No funds yet'), findsOneWidget);
     expect(find.text('Riya'), findsOneWidget);
 
-    // 5. Edit profile name from Home
+    // 5. Open Account page from Home and edit profile name
     await tester.tap(find.text('Riya'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Your name'), findsOneWidget);
+    expect(find.text('Account'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Riya S.');
-    await tester.tap(find.text('Save and continue'));
+    await tester.tap(find.text('Save name'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
     await tester.pumpAndSettle();
 
     expect(find.text('Riya S.'), findsOneWidget);

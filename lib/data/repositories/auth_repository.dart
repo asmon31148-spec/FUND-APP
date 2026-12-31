@@ -13,6 +13,8 @@ abstract interface class AuthRepository {
 
   Future<void> signInWithGoogle();
   Future<void> sendMagicLink(String email);
+  Future<void> signInWithPassword(String email, String password);
+  Future<void> signUpWithPassword(String email, String password);
   Future<void> signInPreview(String email);
   Future<UserProfile> updateDisplayName(String displayName);
   Future<void> signOut();
@@ -66,6 +68,22 @@ class SupabaseAuthRepository implements AuthRepository {
     await _client.auth.signInWithOtp(
       email: email.trim(),
       emailRedirectTo: kIsWeb ? null : SupabaseConfig.redirectUrl,
+    );
+  }
+
+  @override
+  Future<void> signInWithPassword(String email, String password) async {
+    await _client.auth.signInWithPassword(
+      email: email.trim(),
+      password: password,
+    );
+  }
+
+  @override
+  Future<void> signUpWithPassword(String email, String password) async {
+    await _client.auth.signUp(
+      email: email.trim(),
+      password: password,
     );
   }
 
@@ -141,6 +159,16 @@ class LocalPreviewAuthRepository implements AuthRepository {
 
   @override
   Future<void> sendMagicLink(String email) async {
+    await signInPreview(email);
+  }
+
+  @override
+  Future<void> signInWithPassword(String email, String password) async {
+    await signInPreview(email);
+  }
+
+  @override
+  Future<void> signUpWithPassword(String email, String password) async {
     await signInPreview(email);
   }
 

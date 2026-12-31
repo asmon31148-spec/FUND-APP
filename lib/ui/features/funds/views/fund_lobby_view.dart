@@ -143,6 +143,117 @@ class _FundLobbyViewState extends State<FundLobbyView> {
     nameController.dispose();
   }
 
+  Future<void> _showEditFundDialog(FundDetail detail) async {
+    final fund = detail.fund;
+    final nameCtrl = TextEditingController(text: fund.name);
+    final instCtrl = TextEditingController(
+      text: (fund.instalmentPaise ~/ 100).toString(),
+    );
+    final sharesCtrl = TextEditingController(text: '${fund.totalShares}');
+    final dueCtrl = TextEditingController(text: '${fund.dueDay}');
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          'Edit draft fund',
+          style: MandliTheme.headingStyle(fontSize: 20),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Fund name'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: instCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Instalment (₹)'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: sharesCtrl,
+                keyboardType: TextInputType.number,
+                decoration:
+                    const InputDecoration(labelText: 'Duration / shares'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: dueCtrl,
+                keyboardType: TextInputType.number,
+                decoration:
+                    const InputDecoration(labelText: 'Due day (1 to 28)'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final inst = int.tryParse(instCtrl.text.trim()) ?? 0;
+              final shares = int.tryParse(sharesCtrl.text.trim()) ?? 0;
+              final due = int.tryParse(dueCtrl.text.trim()) ?? 0;
+              final ok = await widget.viewModel.updateDraftFund(
+                name: nameCtrl.text,
+                instalmentPaise: inst * 100,
+                totalShares: shares,
+                dueDay: due,
+              );
+              if (ok && dialogContext.mounted) {
+                Navigator.of(dialogContext).pop();
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    nameCtrl.dispose();
+    instCtrl.dispose();
+    sharesCtrl.dispose();
+    dueCtrl.dispose();
+  }
+
+  Future<void> _confirmDeleteFund() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          'Delete draft fund?',
+          style: MandliTheme.headingStyle(fontSize: 20),
+        ),
+        content: Text(
+          'This removes the draft fund and its invite code permanently.',
+          style: MandliTheme.bodyStyle(fontSize: 14),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: MandliColors.red),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      final deleted = await widget.viewModel.deleteDraftFund();
+      if (deleted && mounted) {
+        Navigator.of(context).pop(false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -156,6 +267,34 @@ class _FundLobbyViewState extends State<FundLobbyView> {
             return Text(name, style: MandliTheme.headingStyle(fontSize: 22));
           },
         ),
+        actions: [
+          ListenableBuilder(
+            listenable: widget.viewModel,
+            builder: (context, _) {
+              final detail = widget.viewModel.detail;
+              if (detail == null ||
+                  !detail.isCurrentUserHost ||
+                  detail.fund.isLocked) {
+                return const SizedBox.shrink();
+              }
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Edit fund',
+                    icon: const Icon(Icons.edit_outlined, color: MandliColors.plum),
+                    onPressed: () => _showEditFundDialog(detail),
+                  ),
+                  IconButton(
+                    tooltip: 'Delete draft',
+                    icon: const Icon(Icons.delete_outline, color: MandliColors.red),
+                    onPressed: _confirmDeleteFund,
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
       ),
       body: SafeArea(
         child: Center(

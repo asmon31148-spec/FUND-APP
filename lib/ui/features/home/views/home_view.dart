@@ -1,6 +1,7 @@
 import 'package:mandli/data/repositories/fund_repository.dart';
 import 'package:mandli/data/repositories/ledger_repository.dart';
 import 'package:mandli/data/repositories/protection_repository.dart';
+import 'package:mandli/data/services/update_service.dart';
 import 'package:mandli/domain/models/fund.dart';
 import 'package:mandli/ui/core/theme/mandli_colors.dart';
 import 'package:mandli/ui/core/theme/mandli_theme.dart';
@@ -17,6 +18,7 @@ import 'package:mandli/ui/features/funds/views/fund_lobby_view.dart';
 import 'package:mandli/ui/features/funds/views/join_fund_view.dart';
 import 'package:mandli/ui/features/ledger/view_models/fund_ledger_view_model.dart';
 import 'package:mandli/ui/features/ledger/views/fund_shell_view.dart';
+import 'package:mandli/ui/features/profile/views/account_view.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Home ("My funds") screen wired to Phase 3 create, join, and fund lobby flows.
@@ -46,6 +48,38 @@ class _HomeViewState extends State<HomeView> {
     super.initState();
     _fundListViewModel = FundListViewModel(fundRepository: widget.fundRepository)
       ..loadFunds();
+    _checkUpdateSilently();
+  }
+
+  Future<void> _checkUpdateSilently() async {
+    final update = await AppUpdateService.checkForUpdate();
+    if (update == null || !mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          'Update available (v${update.latestVersion})',
+          style: MandliTheme.headingStyle(fontSize: 19),
+        ),
+        content: Text(
+          update.notes,
+          style: MandliTheme.bodyStyle(fontSize: 14),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Later'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              Navigator.of(dialogContext).pop();
+              await AppUpdateService.openDownload(update.downloadUrl);
+            },
+            child: const Text('Download APK'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -162,7 +196,15 @@ class _HomeViewState extends State<HomeView> {
                           ),
                           InkWell(
                             borderRadius: BorderRadius.circular(20),
-                            onTap: widget.authViewModel.startEditingName,
+                            onTap: () {
+                              Navigator.of(context).push<void>(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => AccountView(
+                                    authViewModel: widget.authViewModel,
+                                  ),
+                                ),
+                              );
+                            },
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
@@ -178,7 +220,8 @@ class _HomeViewState extends State<HomeView> {
                                   ),
                                   const SizedBox(width: 6),
                                   ConstrainedBox(
-                                    constraints: const BoxConstraints(maxWidth: 110),
+                                    constraints:
+                                        const BoxConstraints(maxWidth: 110),
                                     child: Text(
                                       name,
                                       overflow: TextOverflow.ellipsis,
@@ -209,14 +252,6 @@ class _HomeViewState extends State<HomeView> {
                                 ),
                               );
                             },
-                          ),
-                          IconButton(
-                            tooltip: 'Sign out',
-                            icon: const Icon(
-                              Icons.logout_rounded,
-                              color: MandliColors.mutedText,
-                            ),
-                            onPressed: widget.authViewModel.signOut,
                           ),
                         ],
                       ),
