@@ -4,6 +4,7 @@ import 'package:mandli/ui/core/theme/mandli_colors.dart';
 import 'package:mandli/ui/core/theme/mandli_theme.dart';
 import 'package:mandli/ui/core/utils/currency_format.dart';
 import 'package:mandli/ui/core/widgets/mandli_pill_button.dart';
+import 'package:mandli/ui/core/widgets/mandli_state_view.dart';
 import 'package:mandli/ui/features/funds/view_models/fund_lobby_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -122,15 +123,15 @@ class _FundLobbyViewState extends State<FundLobbyView> {
               builder: (context, _) {
                 final vm = widget.viewModel;
                 if (vm.isLoading) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const MandliListStateView.loading(
+                    message: 'Loading fund...',
+                  );
                 }
                 final detail = vm.detail;
                 if (detail == null) {
-                  return Center(
-                    child: Text(
-                      vm.errorMessage ?? 'Fund not found.',
-                      style: MandliTheme.bodyStyle(color: MandliColors.red),
-                    ),
+                  return MandliListStateView.error(
+                    message: vm.errorMessage ?? 'Could not load fund.',
+                    onRetry: vm.load,
                   );
                 }
 
@@ -524,8 +525,17 @@ class _MemberRow extends StatelessWidget {
             ),
           ),
           if (showApprovalActions) ...[
-            TextButton(onPressed: onReject, child: const Text('Reject')),
-            FilledButton(onPressed: onApprove, child: const Text('Approve')),
+            const SizedBox(width: 8),
+            Wrap(
+              spacing: 4,
+              children: [
+                TextButton(onPressed: onReject, child: const Text('Reject')),
+                FilledButton(
+                  onPressed: onApprove,
+                  child: const Text('Approve'),
+                ),
+              ],
+            ),
           ],
         ],
       ),

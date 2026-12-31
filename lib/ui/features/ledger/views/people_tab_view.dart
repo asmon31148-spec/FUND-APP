@@ -3,6 +3,7 @@ import 'package:mandli/domain/models/protection.dart';
 import 'package:mandli/ui/core/theme/mandli_colors.dart';
 import 'package:mandli/ui/core/theme/mandli_theme.dart';
 import 'package:mandli/ui/core/widgets/mandli_pill_button.dart';
+import 'package:mandli/ui/core/widgets/mandli_state_view.dart';
 import 'package:mandli/ui/features/ledger/view_models/fund_ledger_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -191,6 +192,14 @@ class PeopleTabView extends StatelessWidget {
         if (cmp != 0) return cmp;
         return a.payment.memberName.compareTo(b.payment.memberName);
       });
+
+    if (sorted.isEmpty) {
+      return const MandliListStateView.empty(
+        icon: Icons.group_outlined,
+        title: 'No shares yet',
+        message: 'Approved shares will appear here once the fund starts.',
+      );
+    }
 
     return ListView.separated(
       itemCount: sorted.length,

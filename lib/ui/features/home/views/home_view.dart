@@ -7,6 +7,7 @@ import 'package:mandli/ui/core/theme/mandli_theme.dart';
 import 'package:mandli/ui/core/utils/currency_format.dart';
 import 'package:mandli/ui/core/widgets/mandli_pill_button.dart';
 import 'package:mandli/ui/core/widgets/mandli_ring.dart';
+import 'package:mandli/ui/core/widgets/mandli_state_view.dart';
 import 'package:mandli/ui/features/alerts/views/alerts_view.dart';
 import 'package:mandli/ui/features/auth/view_models/auth_view_model.dart';
 import 'package:mandli/ui/features/funds/view_models/fund_list_view_model.dart';
@@ -159,12 +160,16 @@ class _HomeViewState extends State<HomeView> {
                                     color: MandliColors.plum,
                                   ),
                                   const SizedBox(width: 6),
-                                  Text(
-                                    name,
-                                    style: MandliTheme.bodyStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                      color: MandliColors.plum,
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(maxWidth: 110),
+                                    child: Text(
+                                      name,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: MandliTheme.bodyStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: MandliColors.plum,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -200,10 +205,24 @@ class _HomeViewState extends State<HomeView> {
                       ),
                     ),
                     const Divider(),
+                    if (_fundListViewModel.errorMessage != null &&
+                        funds.isNotEmpty)
+                      MandliOfflineBanner(
+                        message: _fundListViewModel.errorMessage!,
+                        onRetry: _fundListViewModel.loadFunds,
+                      ),
                     Expanded(
                       child: _fundListViewModel.isLoading
-                          ? const Center(child: CircularProgressIndicator())
-                          : funds.isEmpty
+                          ? const MandliListStateView.loading(
+                              message: 'Loading your funds...',
+                            )
+                          : _fundListViewModel.errorMessage != null &&
+                                  funds.isEmpty
+                              ? MandliListStateView.error(
+                                  message: _fundListViewModel.errorMessage!,
+                                  onRetry: _fundListViewModel.loadFunds,
+                                )
+                              : funds.isEmpty
                               ? Padding(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 16,

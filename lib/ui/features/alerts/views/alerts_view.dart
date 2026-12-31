@@ -2,6 +2,7 @@ import 'package:mandli/data/repositories/protection_repository.dart';
 import 'package:mandli/domain/models/protection.dart';
 import 'package:mandli/ui/core/theme/mandli_colors.dart';
 import 'package:mandli/ui/core/theme/mandli_theme.dart';
+import 'package:mandli/ui/core/widgets/mandli_state_view.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Section 03 Personal -> Alerts screen (backup for push notifications).
@@ -17,6 +18,7 @@ class AlertsView extends StatefulWidget {
 class _AlertsViewState extends State<AlertsView> {
   List<InAppAlert> _alerts = const [];
   bool _isLoading = true;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -25,7 +27,10 @@ class _AlertsViewState extends State<AlertsView> {
   }
 
   Future<void> _load() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
     try {
       final list = await widget.protectionRepository.listAlerts();
       if (mounted) {
@@ -35,7 +40,12 @@ class _AlertsViewState extends State<AlertsView> {
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Could not load alerts. Check your connection.';
+        });
+      }
     }
   }
 
@@ -52,20 +62,21 @@ class _AlertsViewState extends State<AlertsView> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _alerts.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text(
-                            'No alerts yet. Payment reminders and draw updates will appear here.',
-                            textAlign: TextAlign.center,
-                            style: MandliTheme.bodyStyle(
-                              color: MandliColors.mutedText,
-                            ),
-                          ),
-                        ),
+                ? const MandliListStateView.loading(
+                    message: 'Loading alerts...',
+                  )
+                : _errorMessage != null
+                    ? MandliListStateView.error(
+                        message: _errorMessage!,
+                        onRetry: _load,
                       )
+                    : _alerts.isEmpty
+                        ? const MandliListStateView.empty(
+                            icon: Icons.notifications_none_rounded,
+                            title: 'No alerts yet',
+                            message:
+                                'Payment reminders and draw updates will appear here.',
+                          )
                     : RefreshIndicator(
                         onRefresh: _load,
                         child: ListView.separated(

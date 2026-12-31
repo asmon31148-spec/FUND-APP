@@ -3,6 +3,7 @@ import 'package:mandli/domain/models/protection.dart';
 import 'package:mandli/ui/core/theme/mandli_colors.dart';
 import 'package:mandli/ui/core/theme/mandli_theme.dart';
 import 'package:mandli/ui/core/utils/currency_format.dart';
+import 'package:mandli/ui/core/widgets/mandli_state_view.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Page 7 Ledger screen: append-only history + separate security deposit ledger.
@@ -19,11 +20,10 @@ class LedgerTabView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (entries.isEmpty) {
-      return Center(
-        child: Text(
-          'No ledger entries yet.',
-          style: MandliTheme.bodyStyle(color: MandliColors.mutedText),
-        ),
+      return const MandliListStateView.empty(
+        icon: Icons.receipt_long_outlined,
+        title: 'No ledger entries yet',
+        message: 'Every payment, draw, and payout will be recorded here.',
       );
     }
 

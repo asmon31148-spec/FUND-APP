@@ -2,6 +2,7 @@ import 'package:mandli/domain/models/fund.dart';
 import 'package:mandli/ui/core/theme/mandli_colors.dart';
 import 'package:mandli/ui/core/theme/mandli_theme.dart';
 import 'package:mandli/ui/core/utils/currency_format.dart';
+import 'package:mandli/ui/core/widgets/mandli_state_view.dart';
 import 'package:mandli/ui/features/ledger/view_models/fund_ledger_view_model.dart';
 import 'package:mandli/ui/features/ledger/views/draw_tab_view.dart';
 import 'package:mandli/ui/features/ledger/views/ledger_tab_view.dart';
@@ -51,19 +52,19 @@ class _FundShellViewState extends State<FundShellView> {
               builder: (context, _) {
                 final vm = widget.viewModel;
                 if (vm.isLoading && vm.snapshot == null) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const MandliListStateView.loading(
+                    message: 'Loading ledger...',
+                  );
                 }
                 final snapshot = vm.snapshot;
                 if (snapshot == null) {
-                  return Center(
-                    child: Text(
-                      vm.errorMessage ?? 'Could not load fund.',
-                      style: MandliTheme.bodyStyle(color: MandliColors.red),
-                    ),
+                  return MandliListStateView.error(
+                    message: vm.errorMessage ?? 'Could not load fund.',
+                    onRetry: vm.startWatching,
                   );
                 }
 
-                return switch (_tabIndex) {
+                final tabBody = switch (_tabIndex) {
                   0 => RingTabView(viewModel: vm),
                   1 => PeopleTabView(viewModel: vm),
                   2 => LedgerTabView(
@@ -73,6 +74,17 @@ class _FundShellViewState extends State<FundShellView> {
                   3 => DrawTabView(viewModel: vm),
                   _ => _RulesTabView(fund: snapshot.detail.fund),
                 };
+
+                if (vm.errorMessage == null) return tabBody;
+                return Column(
+                  children: [
+                    MandliOfflineBanner(
+                      message: vm.errorMessage!,
+                      onRetry: vm.startWatching,
+                    ),
+                    Expanded(child: tabBody),
+                  ],
+                );
               },
             ),
           ),
