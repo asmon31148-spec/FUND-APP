@@ -15,13 +15,15 @@ abstract final class MandliTheme {
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,
+      letterSpacing: -0.35,
+      height: 1.25,
       fontFeatures:
           tabularFigures ? const [FontFeature.tabularFigures()] : null,
     );
   }
 
   static TextStyle bodyStyle({
-    double fontSize = 16,
+    double fontSize = 15,
     FontWeight fontWeight = FontWeight.w400,
     Color color = MandliColors.ink,
   }) {
@@ -29,22 +31,35 @@ abstract final class MandliTheme {
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,
-      height: 1.45,
+      height: 1.4,
     );
   }
 
   static ThemeData light() {
     final baseTextTheme = TextTheme(
-      headlineLarge: headingStyle(fontSize: 32),
-      headlineMedium: headingStyle(fontSize: 24),
-      headlineSmall: headingStyle(fontSize: 20),
+      displaySmall: headingStyle(fontSize: 30),
+      headlineLarge: headingStyle(fontSize: 28),
+      headlineMedium: headingStyle(fontSize: 22),
+      headlineSmall: headingStyle(fontSize: 19),
       titleLarge: headingStyle(fontSize: 18, fontWeight: FontWeight.w600),
+      titleMedium: bodyStyle(fontSize: 16, fontWeight: FontWeight.w600),
+      titleSmall: bodyStyle(fontSize: 14, fontWeight: FontWeight.w600),
       bodyLarge: bodyStyle(fontSize: 16),
-      bodyMedium: bodyStyle(fontSize: 16),
+      bodyMedium: bodyStyle(fontSize: 15),
+      bodySmall: bodyStyle(fontSize: 13, color: MandliColors.mutedText),
       labelLarge: bodyStyle(
-        fontSize: 16,
+        fontSize: 15,
         fontWeight: FontWeight.w600,
         color: MandliColors.surface,
+      ),
+      labelMedium: bodyStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+      ),
+      labelSmall: bodyStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+        color: MandliColors.mutedText,
       ),
     );
 

@@ -345,19 +345,29 @@ class _HomeViewState extends State<HomeView> {
                                       ),
                                     ),
                                     Padding(
-                                      padding: const EdgeInsets.all(16),
-                                      child: Column(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        16,
+                                        12,
+                                        16,
+                                        16,
+                                      ),
+                                      child: Row(
                                         children: [
-                                          MandliPillButton(
-                                            label: 'Create fund',
-                                            backgroundColor: MandliColors.plum,
-                                            onPressed: _openCreateFund,
+                                          Expanded(
+                                            child: MandliPillButton(
+                                              label: 'Create fund',
+                                              backgroundColor:
+                                                  MandliColors.plum,
+                                              onPressed: _openCreateFund,
+                                            ),
                                           ),
-                                          const SizedBox(height: 10),
-                                          MandliPillButton(
-                                            label: 'Join with code',
-                                            backgroundColor: MandliColors.ink,
-                                            onPressed: _openJoinFund,
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: MandliPillButton(
+                                              label: 'Join code',
+                                              backgroundColor: MandliColors.ink,
+                                              onPressed: _openJoinFund,
+                                            ),
                                           ),
                                         ],
                                       ),
