@@ -23,7 +23,7 @@ jobs:
       - name: Analyze & Test
         run: |
           flutter analyze
-          flutter test --no-test-assets
+          flutter test
 
       - name: Build Release APK
         run: |
