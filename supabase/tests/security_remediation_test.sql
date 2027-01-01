@@ -13,12 +13,12 @@ on conflict (id) do nothing;
 insert into public.funds (id, name, status, instalment_paise, total_shares, due_day, created_by)
 values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Audit Fund', 'draft', 50000, 3, 5, '11111111-1111-1111-1111-111111111111');
 
-insert into public.memberships (id, fund_id, user_id, role, status, accepted_rules_at)
+insert into public.memberships (id, fund_id, user_id, guest_name, role, status, accepted_rules_at)
 values
-  ('11111111-aaaa-aaaa-aaaa-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '11111111-1111-1111-1111-111111111111', 'host', 'approved', now()),
-  ('22222222-aaaa-aaaa-aaaa-222222222222', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '22222222-2222-2222-2222-222222222222', 'co_host', 'approved', now()),
-  ('33333333-aaaa-aaaa-aaaa-333333333333', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '33333333-3333-3333-3333-333333333333', 'member', 'approved', now()),
-  ('44444444-aaaa-aaaa-aaaa-444444444444', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', null, 'guest', 'approved', null);
+  ('11111111-aaaa-aaaa-aaaa-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '11111111-1111-1111-1111-111111111111', null, 'host', 'approved', now()),
+  ('22222222-aaaa-aaaa-aaaa-222222222222', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '22222222-2222-2222-2222-222222222222', null, 'co_host', 'approved', now()),
+  ('33333333-aaaa-aaaa-aaaa-333333333333', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '33333333-3333-3333-3333-333333333333', null, 'member', 'approved', now()),
+  ('44444444-aaaa-aaaa-aaaa-444444444444', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', null, 'Guest', 'guest', 'approved', null);
 
 insert into public.cycles (id, fund_id, number, due_date, status)
 values ('cccccccc-aaaa-aaaa-aaaa-cccccccccccc', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 1, '2027-02-05', 'collecting');
