@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
+import 'package:mandli/domain/models/fund.dart';
 import 'package:mandli/domain/models/ledger.dart';
 import 'package:mandli/ui/core/theme/mandli_colors.dart';
 import 'package:mandli/ui/core/theme/mandli_theme.dart';
@@ -63,8 +64,13 @@ class _DrawTabViewState extends State<DrawTabView>
     }
   }
 
-  void _openRecordPayoutSheet(BuildContext context, String cycleId) {
-    final refController = TextEditingController();
+  void _openRecordPayoutSheet(
+    BuildContext context,
+    String cycleId,
+    int cycleNumber,
+  ) {
+    final autoRef = UpiPayBridgeHelper.generatePayoutRef(cycleNumber);
+    final refController = TextEditingController(text: autoRef);
     String? localError;
 
     showModalBottomSheet<void>(
@@ -91,7 +97,7 @@ class _DrawTabViewState extends State<DrawTabView>
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Send the pot to the winner outside the app, then enter the transfer reference.',
+                    'Send the pot to the winner outside the app. Orbit generated a trackable reference below (you can edit or add your bank UTR).',
                     style: MandliTheme.bodyStyle(
                       fontSize: 14,
                       color: MandliColors.mutedText,
@@ -100,9 +106,24 @@ class _DrawTabViewState extends State<DrawTabView>
                   const SizedBox(height: 16),
                   TextField(
                     controller: refController,
-                    decoration: const InputDecoration(
-                      labelText: 'Payout reference number',
-                      hintText: 'e.g. UTR4821',
+                    decoration: InputDecoration(
+                      labelText: 'Trackable payout reference',
+                      hintText: autoRef,
+                      suffixIcon: IconButton(
+                        tooltip: 'Copy reference',
+                        icon: const Icon(Icons.copy_rounded, size: 18),
+                        onPressed: () {
+                          Clipboard.setData(
+                            ClipboardData(text: refController.text.trim()),
+                          );
+                          ScaffoldMessenger.of(sheetContext).showSnackBar(
+                            const SnackBar(
+                              content: Text('Payout reference copied'),
+                              duration: Duration(seconds: 1),
+                            ),
+                          );
+                        },
+                      ),
                     ),
                   ),
                   if (localError != null) ...[
@@ -124,13 +145,8 @@ class _DrawTabViewState extends State<DrawTabView>
                         backgroundColor: MandliColors.jade,
                         isLoading: widget.viewModel.isBusy,
                         onPressed: () async {
-                          final ref = refController.text.trim();
-                          if (ref.isEmpty) {
-                            setSheetState(
-                              () => localError = 'Enter a payout reference.',
-                            );
-                            return;
-                          }
+                          final typed = refController.text.trim();
+                          final ref = typed.isEmpty ? autoRef : typed;
                           final ok = await widget.viewModel.recordPayout(
                             cycleId,
                             ref,
@@ -475,7 +491,8 @@ class _DrawTabViewState extends State<DrawTabView>
                 label: 'Record payout',
                 backgroundColor: MandliColors.jade,
                 isLoading: vm.isBusy,
-                onPressed: () => _openRecordPayoutSheet(context, cycle.id),
+                onPressed: () =>
+                    _openRecordPayoutSheet(context, cycle.id, cycle.number),
               ),
             ] else if (cycle.status == CycleStatus.paidOut &&
                 ((!draw.winnerIsGuest &&

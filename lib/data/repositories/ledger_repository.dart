@@ -1175,9 +1175,6 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
     required String cycleId,
     required String reference,
   }) async {
-    if (reference.trim().isEmpty) {
-      throw ArgumentError('Payout reference is required.');
-    }
     final detail = await _fundRepository.getFundDetail(fundId);
     if (!detail.isCurrentUserHost) {
       throw StateError('Only host or co-host can record payout.');
@@ -1190,6 +1187,10 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
       throw StateError('Payout can only be recorded after the draw.');
     }
 
+    final resolvedRef = reference.trim().isEmpty
+        ? UpiPayBridgeHelper.generatePayoutRef(cycle.number)
+        : reference.trim();
+
     final payout = _payouts[fundId]![cycleId]!;
 
     _payouts[fundId]![cycleId] = CyclePayout(
@@ -1197,7 +1198,7 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
       fundId: payout.fundId,
       cycleId: payout.cycleId,
       amountPaise: payout.amountPaise,
-      reference: reference.trim(),
+      reference: resolvedRef,
       guarantorAcceptedAt: payout.guarantorAcceptedAt,
       hostMarkedAt: DateTime.now(),
       winnerAcknowledgedAt: payout.winnerAcknowledgedAt,
@@ -1218,7 +1219,7 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
         fundId: fundId,
         action: 'payout_recorded',
         createdAt: DateTime.now(),
-        summary: 'ref ${reference.trim()}',
+        summary: 'ref $resolvedRef',
       ),
     );
     await _notify(fundId);

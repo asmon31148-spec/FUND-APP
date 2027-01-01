@@ -289,6 +289,66 @@ class RingTabView extends StatelessWidget {
             ),
             const SizedBox(height: 20),
           ],
+          if (snapshot.detail.isCurrentUserHost) ...[
+            Material(
+              color: MandliColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => showHostUpiSetupSheet(
+                  context: context,
+                  vm: viewModel,
+                  fund: fund,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: fund.hasUpiBridge
+                          ? MandliColors.jade.withValues(alpha: 0.45)
+                          : MandliColors.divider,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.qr_code_2_rounded,
+                        size: 20,
+                        color: fund.hasUpiBridge
+                            ? MandliColors.jade
+                            : MandliColors.plum,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          fund.hasUpiBridge
+                              ? 'UPI Pay Bridge active · ${fund.hostUpiId}'
+                              : 'Set up UPI Pay Bridge (optional)',
+                          style: MandliTheme.bodyStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: fund.hasUpiBridge
+                                ? MandliColors.jade
+                                : MandliColors.ink,
+                          ),
+                        ),
+                      ),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: MandliColors.mutedText,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
           if (snapshot.payments.isNotEmpty) ...[
             Align(
               alignment: Alignment.centerLeft,

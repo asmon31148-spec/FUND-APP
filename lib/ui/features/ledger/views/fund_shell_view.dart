@@ -69,10 +69,27 @@ class _FundShellViewState extends State<FundShellView>
                   snap != null &&
                   snap.detail.fund.status == FundStatus.active &&
                   snap.detail.currentMember?.role == FundRole.host;
+              final canConfigUpi =
+                  snap != null && snap.detail.isCurrentUserHost;
               final isLive = widget.viewModel.isRealtimeLive;
               return Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (canConfigUpi)
+                    IconButton(
+                      tooltip: 'UPI Pay Bridge',
+                      icon: Icon(
+                        Icons.qr_code_2_rounded,
+                        color: snap.detail.fund.hasUpiBridge
+                            ? MandliColors.jade
+                            : MandliColors.plum,
+                      ),
+                      onPressed: () => showHostUpiSetupSheet(
+                        context: context,
+                        vm: widget.viewModel,
+                        fund: snap.detail.fund,
+                      ),
+                    ),
                   if (canHostEdit)
                     IconButton(
                       tooltip: 'Edit active fund',
@@ -158,6 +175,7 @@ class _FundShellViewState extends State<FundShellView>
                         2 => LedgerTabView(
                           entries: snapshot.auditEntries,
                           fund: snapshot.detail.fund,
+                          snapshot: snapshot,
                           deposits: vm.deposits,
                           canReturnDeposits:
                               snapshot.detail.isCurrentUserHost &&

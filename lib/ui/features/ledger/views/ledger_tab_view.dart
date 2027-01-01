@@ -9,12 +9,13 @@ import 'package:material_ui/material_ui.dart';
 
 enum _LedgerCategory { all, payments, draws, fundChanges }
 
-/// Organized Ledger tab: Fund & Deposit summary cards + categorized timeline.
+/// Organized Ledger tab: Fund Details & Progress + Deposits + Categorized Records.
 class LedgerTabView extends StatefulWidget {
   const LedgerTabView({
     super.key,
     required this.entries,
     this.fund,
+    this.snapshot,
     this.deposits = const [],
     this.canReturnDeposits = false,
     this.onReturnDeposit,
@@ -22,6 +23,7 @@ class LedgerTabView extends StatefulWidget {
 
   final List<AuditEntry> entries;
   final Fund? fund;
+  final FundLedgerSnapshot? snapshot;
   final List<SecurityDeposit> deposits;
   final bool canReturnDeposits;
   final Future<bool> Function(String depositId)? onReturnDeposit;
@@ -184,36 +186,19 @@ class _LedgerTabViewState extends State<LedgerTabView> {
 
     return Column(
       children: [
-        if (widget.fund != null || widget.deposits.isNotEmpty)
+        if (widget.fund != null)
+          _FundOverviewCard(fund: widget.fund!, snapshot: widget.snapshot),
+        if (widget.deposits.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-            child: Row(
-              children: [
-                if (widget.fund != null)
-                  Expanded(
-                    child: _SummaryMiniCard(
-                      icon: Icons.account_balance_wallet_outlined,
-                      accent: MandliColors.jade,
-                      title: 'Winner Pot',
-                      value: formatRupeesFromPaise(widget.fund!.potPaise),
-                      subtitle:
-                          '${formatRupeesFromPaise(widget.fund!.instalmentPaise)}/mo · ${widget.fund!.totalShares} shares',
-                    ),
-                  ),
-                if (widget.fund != null && widget.deposits.isNotEmpty)
-                  const SizedBox(width: 10),
-                if (widget.deposits.isNotEmpty)
-                  Expanded(
-                    child: _SummaryMiniCard(
-                      icon: Icons.shield_outlined,
-                      accent: MandliColors.plum,
-                      title: 'Deposits',
-                      value: formatRupeesFromPaise(heldTotalPaise),
-                      subtitle: '$heldCount/${widget.deposits.length} held',
-                      onTap: () => _showDepositsSheet(context),
-                    ),
-                  ),
-              ],
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+            child: _SummaryMiniCard(
+              icon: Icons.shield_outlined,
+              accent: MandliColors.plum,
+              title: 'Security deposits (separate ledger)',
+              value: formatRupeesFromPaise(heldTotalPaise),
+              subtitle:
+                  '$heldCount of ${widget.deposits.length} held · Tap to view',
+              onTap: () => _showDepositsSheet(context),
             ),
           ),
         SizedBox(
@@ -576,6 +561,205 @@ class _FilterPill extends StatelessWidget {
         fontWeight: FontWeight.w600,
         color: selected ? MandliColors.surface : MandliColors.ink,
       ),
+    );
+  }
+}
+
+class _FundOverviewCard extends StatelessWidget {
+  const _FundOverviewCard({required this.fund, this.snapshot});
+
+  final Fund fund;
+  final FundLedgerSnapshot? snapshot;
+
+  @override
+  Widget build(BuildContext context) {
+    final activeCycle = snapshot?.activeCycle;
+    final confirmedCount = snapshot?.confirmedCount ?? 0;
+    final collectedPaise = snapshot?.collectedPaise ?? 0;
+    final monthlyTarget = fund.monthlyCollectionPaise;
+    final progress = monthlyTarget > 0
+        ? (collectedPaise / monthlyTarget).clamp(0.0, 1.0)
+        : 0.0;
+    final draw = snapshot?.activeDraw;
+    final payout = snapshot?.activePayout;
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: MandliColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: MandliColors.divider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  fund.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MandliTheme.headingStyle(fontSize: 17),
+                ),
+              ),
+              if (activeCycle != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: MandliColors.plum.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    'Cycle ${activeCycle.number}/${fund.totalCycles}',
+                    style: MandliTheme.bodyStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: MandliColors.plum,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _MetricCell(
+                  label: 'Total Pool',
+                  value: formatRupeesFromPaise(fund.totalPoolPaise),
+                ),
+              ),
+              Expanded(
+                child: _MetricCell(
+                  label: 'Winner Pot',
+                  value: formatRupeesFromPaise(fund.potPaise),
+                ),
+              ),
+              Expanded(
+                child: _MetricCell(
+                  label: 'Monthly / Share',
+                  value: formatRupeesFromPaise(fund.instalmentPaise),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _MetricCell(
+                  label: 'Duration',
+                  value:
+                      '${fund.effectiveDurationDays}d (${fund.durationMonths} mo)',
+                ),
+              ),
+              Expanded(
+                child: _MetricCell(
+                  label: 'Draws',
+                  value:
+                      '${fund.totalShares} (every ${fund.drawIntervalDays}d)',
+                ),
+              ),
+              Expanded(
+                child: _MetricCell(
+                  label: 'Due Day',
+                  value: 'Day ${fund.dueDay}',
+                ),
+              ),
+            ],
+          ),
+          if (activeCycle != null) ...[
+            const SizedBox(height: 10),
+            const Divider(height: 1),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Cycle ${activeCycle.number} collected',
+                  style: MandliTheme.bodyStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: MandliColors.jade,
+                  ),
+                ),
+                Text(
+                  '${formatRupeesFromPaise(collectedPaise)} / ${formatRupeesFromPaise(monthlyTarget)} ($confirmedCount/${fund.totalShares})',
+                  style: MandliTheme.bodyStyle(
+                    fontSize: 12,
+                    color: MandliColors.mutedText,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(5),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 6,
+                backgroundColor: MandliColors.ringTrack,
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  MandliColors.jade,
+                ),
+              ),
+            ),
+            if (draw != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                payout?.reference != null
+                    ? 'Winner: ${draw.winnerName} · Payout Ref: ${payout!.reference}'
+                    : 'Winner: ${draw.winnerName} · Payout pending',
+                style: MandliTheme.bodyStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: MandliColors.plum,
+                ),
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _MetricCell extends StatelessWidget {
+  const _MetricCell({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: MandliTheme.bodyStyle(
+            fontSize: 11,
+            color: MandliColors.mutedText,
+          ),
+        ),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: MandliTheme.bodyStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: MandliColors.ink,
+          ),
+        ),
+      ],
     );
   }
 }

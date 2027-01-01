@@ -1,3 +1,5 @@
+import 'dart:math';
+
 enum FundStatus {
   draft,
   active,
@@ -183,6 +185,12 @@ abstract final class UpiPayBridgeHelper {
         'tn': note.trim(),
       },
     );
+  }
+
+  /// Generates a short, human-readable, trackable payout reference (e.g. ORB-C1-4829).
+  static String generatePayoutRef(int cycleNumber) {
+    final code = 1000 + Random.secure().nextInt(9000);
+    return 'ORB-C$cycleNumber-$code';
   }
 }
 
