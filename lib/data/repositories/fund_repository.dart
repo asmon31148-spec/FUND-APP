@@ -19,6 +19,7 @@ abstract interface class FundRepository {
     int maxSharesPerMember = 2,
     CycleFrequency cycleFrequency = CycleFrequency.monthly,
     int? cycleIntervalDays,
+    int? totalDurationDays,
   });
 
   Future<String> resetInviteCode(String fundId);
@@ -170,6 +171,7 @@ class SupabaseFundRepository implements FundRepository {
     int maxSharesPerMember = 2,
     CycleFrequency cycleFrequency = CycleFrequency.monthly,
     int? cycleIntervalDays,
+    int? totalDurationDays,
   }) async {
     final code = InviteCodeService.generateCode();
     final hash = InviteCodeService.hashCodeValue(code);
@@ -186,6 +188,7 @@ class SupabaseFundRepository implements FundRepository {
         'p_max_shares_per_member': maxSharesPerMember,
         'p_cycle_frequency': cycleFrequency.apiValue,
         'p_cycle_interval_days': cycleIntervalDays,
+        'p_total_duration_days': totalDurationDays,
       },
     );
 
@@ -374,6 +377,7 @@ class SupabaseFundRepository implements FundRepository {
         (row['cycle_frequency'] as String?) ?? 'monthly',
       ),
       cycleIntervalDays: (row['cycle_interval_days'] as num?)?.toInt(),
+      totalDurationDays: (row['total_duration_days'] as num?)?.toInt(),
       createdBy: row['created_by'] as String,
       startedAt: row['started_at'] != null
           ? DateTime.parse(row['started_at'] as String)
@@ -436,6 +440,7 @@ class LocalPreviewFundRepository implements FundRepository {
     int maxSharesPerMember = 2,
     CycleFrequency cycleFrequency = CycleFrequency.monthly,
     int? cycleIntervalDays,
+    int? totalDurationDays,
   }) async {
     if (name.trim().isEmpty) throw ArgumentError('Fund name is required.');
     if (instalmentPaise <= 0) throw ArgumentError('Instalment must be > 0.');
@@ -465,6 +470,7 @@ class LocalPreviewFundRepository implements FundRepository {
       maxSharesPerMember: maxSharesPerMember,
       cycleFrequency: cycleFrequency,
       cycleIntervalDays: cycleIntervalDays,
+      totalDurationDays: totalDurationDays,
       createdBy: uid,
     );
     _inviteCodes[fundId] = code;

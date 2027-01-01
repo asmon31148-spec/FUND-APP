@@ -316,14 +316,6 @@ class _DrawTabViewState extends State<DrawTabView>
             const SizedBox(height: 20),
             const Divider(),
             _PayoutStepRow(
-              done: payout?.isGuarantorAccepted ?? false,
-              title: 'Guarantor acceptance',
-              subtitle: (payout?.isGuarantorAccepted ?? false)
-                  ? 'Guarantor accepted'
-                  : 'Another member must tap Accept before payout',
-            ),
-            const Divider(),
-            _PayoutStepRow(
               done: payout?.isHostMarked ?? false,
               title: 'Payout sent',
               subtitle: (payout?.isHostMarked ?? false)
@@ -350,21 +342,7 @@ class _DrawTabViewState extends State<DrawTabView>
               ),
               const SizedBox(height: 12),
             ],
-            if (!(payout?.isGuarantorAccepted ?? false)) ...[
-              if (snapshot.detail.currentMember?.id != draw.winnerMembershipId)
-                MandliPillButton(
-                  label: 'Accept as guarantor',
-                  backgroundColor: MandliColors.plum,
-                  isLoading: vm.isBusy,
-                  onPressed: () => vm.acceptGuarantor(cycle.id),
-                )
-              else
-                Text(
-                  'Ask another member to tap Accept as guarantor.',
-                  textAlign: TextAlign.center,
-                  style: MandliTheme.bodyStyle(color: MandliColors.amber),
-                ),
-            ] else if (cycle.status == CycleStatus.drawn && isHost) ...[
+            if (cycle.status == CycleStatus.drawn && isHost) ...[
               MandliPillButton(
                 label: 'Record payout',
                 backgroundColor: MandliColors.jade,

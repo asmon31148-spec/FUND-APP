@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:mandli/data/repositories/fund_repository.dart';
 import 'package:mandli/domain/models/fund.dart';
@@ -16,7 +17,11 @@ abstract interface class LedgerRepository {
     required String cycleId,
     required String shareId,
     required String reference,
+    Uint8List? proofBytes,
+    String? proofExt,
   });
+
+  Future<String?> getProofSignedUrl(String proofPath);
 
   Future<void> confirmPayment({
     required String fundId,
@@ -101,7 +106,8 @@ class SupabaseLedgerRepository implements LedgerRepository {
         dueDate: DateTime.parse(r['due_date'] as String),
         status: CycleStatus.fromString(r['status'] as String),
       );
-    }).toList(growable: false);
+    }).toList()
+      ..sort((a, b) => a.number.compareTo(b.number));
 
     FundCycle? activeCycle;
     if (cycleId != null) {
@@ -173,6 +179,7 @@ class SupabaseLedgerRepository implements LedgerRepository {
           status: PaymentStatus.fromString(r['status'] as String),
           source: (r['source'] as String?) ?? 'member',
           reference: r['reference'] as String?,
+          proofPath: r['proof_path'] as String?,
           rejectionReason: r['rejection_reason'] as String?,
           confirmedAt: r['confirmed_at'] != null
               ? DateTime.parse(r['confirmed_at'] as String)
@@ -346,15 +353,36 @@ class SupabaseLedgerRepository implements LedgerRepository {
     required String cycleId,
     required String shareId,
     required String reference,
+    Uint8List? proofBytes,
+    String? proofExt,
   }) async {
+    String? proofPath;
+    if (proofBytes != null && proofBytes.isNotEmpty) {
+      final ext = (proofExt ?? 'jpg').replaceAll('.', '');
+      proofPath = '$fundId/$cycleId-$shareId.$ext';
+      await _client.storage.from('payment-proofs').uploadBinary(
+            proofPath,
+            proofBytes,
+            fileOptions: const FileOptions(upsert: true),
+          );
+    }
+
     await _client.rpc<void>(
       'claim_payment',
       params: {
         'p_cycle_id': cycleId,
         'p_share_id': shareId,
-        'p_reference': reference.trim(),
+        'p_reference': reference.trim().isEmpty ? 'screenshot' : reference.trim(),
+        'p_proof_path': proofPath,
       },
     );
+  }
+
+  @override
+  Future<String?> getProofSignedUrl(String proofPath) async {
+    return _client.storage
+        .from('payment-proofs')
+        .createSignedUrl(proofPath, 300);
   }
 
   @override
@@ -591,9 +619,11 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
     required String cycleId,
     required String shareId,
     required String reference,
+    Uint8List? proofBytes,
+    String? proofExt,
   }) async {
-    if (reference.trim().isEmpty) {
-      throw ArgumentError('Payment reference number is required.');
+    if (reference.trim().isEmpty && (proofBytes == null || proofBytes.isEmpty)) {
+      throw ArgumentError('Upload a screenshot or enter a reference.');
     }
     final detail = await _fundRepository.getFundDetail(fundId);
     await _ensureSeeded(fundId, detail);
@@ -613,6 +643,11 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
       throw StateError('Payment cannot be claimed in its current state.');
     }
 
+    final cleanedRef =
+        reference.trim().isEmpty ? 'screenshot' : reference.trim();
+    final proofPath =
+        (proofBytes != null && proofBytes.isNotEmpty) ? '$fundId/$cycleId-$shareId.jpg' : null;
+
     list[idx] = SharePayment(
       id: current.id,
       fundId: current.fundId,
@@ -624,7 +659,8 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
       isGuest: current.isGuest,
       status: PaymentStatus.claimed,
       source: 'member',
-      reference: reference.trim(),
+      reference: cleanedRef,
+      proofPath: proofPath,
     );
 
     _audit[fundId]!.insert(
@@ -635,11 +671,14 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
         action: 'payment_claimed',
         createdAt: DateTime.now(),
         actorName: current.memberName,
-        summary: 'ref ${reference.trim()}',
+        summary: 'ref $cleanedRef',
       ),
     );
     await _notify(fundId);
   }
+
+  @override
+  Future<String?> getProofSignedUrl(String proofPath) async => null;
 
   @override
   Future<void> confirmPayment({
@@ -955,9 +994,6 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
     }
 
     final payout = _payouts[fundId]![cycleId]!;
-    if (!payout.isGuarantorAccepted) {
-      throw StateError('Guarantor must tap Accept before payout.');
-    }
 
     _payouts[fundId]![cycleId] = CyclePayout(
       id: payout.id,

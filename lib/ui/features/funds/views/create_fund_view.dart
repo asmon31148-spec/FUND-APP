@@ -6,7 +6,7 @@ import 'package:mandli/ui/core/widgets/mandli_pill_button.dart';
 import 'package:mandli/ui/features/funds/view_models/fund_list_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Page 7 "New fund" screen with live pot/cycle preview and rule review.
+/// New fund screen: Amount, Total Duration (divided by members), Member/Share count, and Limits.
 class CreateFundView extends StatefulWidget {
   const CreateFundView({super.key, required this.viewModel});
 
@@ -19,10 +19,8 @@ class CreateFundView extends StatefulWidget {
 class _CreateFundViewState extends State<CreateFundView> {
   final _nameController = TextEditingController();
   final _instalmentController = TextEditingController(text: '500');
-  final _sharesController = TextEditingController(text: '10');
-  final _dueDayController = TextEditingController(text: '5');
-  final _customDaysController = TextEditingController(text: '10');
-  CycleFrequency _cycleFrequency = CycleFrequency.monthly;
+  final _sharesController = TextEditingController(text: '5');
+  final _durationDaysController = TextEditingController(text: '180');
   int _maxSharesPerMember = 2;
   int _hostShares = 1;
   String? _validationError;
@@ -32,15 +30,15 @@ class _CreateFundViewState extends State<CreateFundView> {
     _nameController.dispose();
     _instalmentController.dispose();
     _sharesController.dispose();
-    _dueDayController.dispose();
-    _customDaysController.dispose();
+    _durationDaysController.dispose();
     super.dispose();
   }
 
   int get _instalmentRupees =>
       int.tryParse(_instalmentController.text.trim()) ?? 0;
   int get _totalShares => int.tryParse(_sharesController.text.trim()) ?? 0;
-  int get _dueDay => int.tryParse(_dueDayController.text.trim()) ?? 0;
+  int get _totalDurationDays =>
+      int.tryParse(_durationDaysController.text.trim()) ?? 0;
 
   void _reviewAndCreate() {
     final name = _nameController.text.trim();
@@ -49,17 +47,17 @@ class _CreateFundViewState extends State<CreateFundView> {
       return;
     }
     if (_instalmentRupees <= 0) {
-      setState(() => _validationError = 'Instalment must be more than ₹0.');
+      setState(() => _validationError = 'Amount must be more than ₹0.');
       return;
     }
     if (_totalShares < 2) {
       setState(() => _validationError = 'A fund needs at least 2 shares.');
       return;
     }
-    if (_dueDay < 1 || _dueDay > 28) {
+    if (_totalDurationDays < _totalShares) {
       setState(
         () => _validationError =
-            'Monthly payment day must be between 1 and 28.',
+            'Total duration must be at least $_totalShares days.',
       );
       return;
     }
@@ -124,18 +122,11 @@ class _CreateFundViewState extends State<CreateFundView> {
                           name: name,
                           instalmentPaise: _instalmentRupees * 100,
                           totalShares: _totalShares,
-                          dueDay: _dueDay,
+                          dueDay: 5,
                           hostShares: _hostShares,
                           maxSharesPerMember: _maxSharesPerMember,
-                          cycleFrequency: _cycleFrequency,
-                          cycleIntervalDays:
-                              _cycleFrequency == CycleFrequency.custom
-                                  ? (int.tryParse(
-                                            _customDaysController.text.trim(),
-                                          ) ??
-                                          10)
-                                      .clamp(1, 365)
-                                  : null,
+                          cycleFrequency: CycleFrequency.custom,
+                          totalDurationDays: _totalDurationDays,
                         );
                         if (!mounted || !sheetContext.mounted) return;
                         if (result != null) {
@@ -157,6 +148,9 @@ class _CreateFundViewState extends State<CreateFundView> {
   @override
   Widget build(BuildContext context) {
     final potPaise = _instalmentRupees * _totalShares * 100;
+    final daysPerCycle = _totalShares >= 2 && _totalDurationDays >= _totalShares
+        ? (_totalDurationDays / _totalShares).round()
+        : 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -186,16 +180,15 @@ class _CreateFundViewState extends State<CreateFundView> {
                     controller: _instalmentController,
                     keyboardType: TextInputType.number,
                     onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      labelText:
-                          '${_cycleFrequency.label} deposit amount (₹)',
+                    decoration: const InputDecoration(
+                      labelText: 'Amount per cycle (₹)',
                       hintText: '500',
                       prefixText: '₹',
                     ),
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Payment schedule (how often)',
+                    'Total fund duration (divided by members)',
                     style: MandliTheme.bodyStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -206,31 +199,38 @@ class _CreateFundViewState extends State<CreateFundView> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      for (final freq in CycleFrequency.values)
+                      for (final preset in [
+                        (label: '3 mo', days: 90),
+                        (label: '6 mo', days: 180),
+                        (label: '10 mo', days: 300),
+                        (label: '12 mo', days: 360),
+                      ])
                         ChoiceChip(
-                          label: Text(freq.label),
-                          selected: _cycleFrequency == freq,
+                          label: Text(preset.label),
+                          selected: _totalDurationDays == preset.days,
                           onSelected: (_) {
-                            setState(() => _cycleFrequency = freq);
+                            setState(() {
+                              _durationDaysController.text = '${preset.days}';
+                            });
                           },
                         ),
                     ],
                   ),
-                  if (_cycleFrequency == CycleFrequency.custom) ...[
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _customDaysController,
-                      keyboardType: TextInputType.number,
-                      onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        labelText: 'Days between each cycle',
-                        hintText: '10',
-                      ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _durationDaysController,
+                    keyboardType: TextInputType.number,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                      labelText: 'Total duration in days',
+                      hintText: '180',
+                      helperText:
+                          'Example: 180 days (6 months) ÷ 5 members = every 36 days',
                     ),
-                  ],
+                  ),
                   const SizedBox(height: 16),
                   Text(
-                    'Total shares / draws',
+                    'Number of members / shares',
                     style: MandliTheme.bodyStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -240,15 +240,15 @@ class _CreateFundViewState extends State<CreateFundView> {
                   Wrap(
                     spacing: 8,
                     children: [
-                      for (final months in [4, 6, 10, 12])
+                      for (final count in [4, 5, 6, 10, 12])
                         ChoiceChip(
-                          label: Text('$months'),
-                          selected: _totalShares == months,
+                          label: Text('$count'),
+                          selected: _totalShares == count,
                           onSelected: (_) {
                             setState(() {
-                              _sharesController.text = '$months';
-                              if (_maxSharesPerMember > months) {
-                                _maxSharesPerMember = months;
+                              _sharesController.text = '$count';
+                              if (_maxSharesPerMember > count) {
+                                _maxSharesPerMember = count;
                               }
                               if (_hostShares > _maxSharesPerMember) {
                                 _hostShares = _maxSharesPerMember;
@@ -264,23 +264,10 @@ class _CreateFundViewState extends State<CreateFundView> {
                     keyboardType: TextInputType.number,
                     onChanged: (_) => setState(() {}),
                     decoration: const InputDecoration(
-                      labelText: 'Number of shares / members',
-                      hintText: '10',
+                      labelText: 'Custom number of shares / draws',
+                      hintText: '5',
                     ),
                   ),
-                  if (_cycleFrequency == CycleFrequency.monthly) ...[
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: _dueDayController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Monthly money deposit date (1 to 28)',
-                        hintText: '5',
-                        helperText:
-                            'Day of every month members pay into the pot',
-                      ),
-                    ),
-                  ],
                   const SizedBox(height: 16),
                   Text(
                     'Max shares one person can hold',
@@ -332,11 +319,11 @@ class _CreateFundViewState extends State<CreateFundView> {
                   ),
                   const SizedBox(height: 20),
                   Text(
-                    potPaise > 0 && _totalShares >= 2
-                        ? 'Pot ${formatRupeesFromPaise(potPaise)} · $_totalShares ${_cycleFrequency.label.toLowerCase()} cycles'
-                        : 'Enter amount and shares to see pot',
+                    potPaise > 0 && daysPerCycle > 0
+                        ? 'Pot ${formatRupeesFromPaise(potPaise)} · $_totalShares draws · every $daysPerCycle days'
+                        : 'Enter amount, duration, and shares to see pot',
                     style: MandliTheme.headingStyle(
-                      fontSize: 17,
+                      fontSize: 16,
                       color: MandliColors.jade,
                       tabularFigures: true,
                     ),

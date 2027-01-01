@@ -79,10 +79,36 @@ class PeopleTabView extends StatelessWidget {
                       ),
                     ),
                   ],
+                  if (payment.proofPath != null) ...[
+                    const SizedBox(height: 10),
+                    FutureBuilder<String?>(
+                      future: viewModel.getProofSignedUrl(payment.proofPath!),
+                      builder: (context, snapshot) {
+                        final url = snapshot.data;
+                        if (url == null) {
+                          return const SizedBox(
+                            height: 40,
+                            child: Center(
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          );
+                        }
+                        return ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.network(
+                            url,
+                            height: 180,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   if (canConfirm) ...[
                     MandliPillButton(
-                      label: 'Confirm payment',
+                      label: 'Approve payment',
                       backgroundColor: MandliColors.jade,
                       isLoading: viewModel.isBusy,
                       onPressed: () async {
@@ -339,7 +365,7 @@ class PeopleTabView extends StatelessWidget {
       return (
         Icons.more_horiz_rounded,
         MandliColors.amber,
-        'Check payment${p.reference != null ? ' · ref ${p.reference}' : ''}',
+        'Submitted · waiting host approval',
       );
     }
     final diff = item.daysRelativeToDue();

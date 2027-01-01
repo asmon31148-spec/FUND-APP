@@ -86,6 +86,7 @@ class Fund {
     required this.createdBy,
     this.cycleFrequency = CycleFrequency.monthly,
     this.cycleIntervalDays,
+    this.totalDurationDays,
     this.startedAt,
   });
 
@@ -99,6 +100,7 @@ class Fund {
   final String createdBy;
   final CycleFrequency cycleFrequency;
   final int? cycleIntervalDays;
+  final int? totalDurationDays;
   final DateTime? startedAt;
 
   int get potPaise => instalmentPaise * totalShares;

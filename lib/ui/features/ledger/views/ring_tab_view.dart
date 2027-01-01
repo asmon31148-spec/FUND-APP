@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:mandli/domain/models/ledger.dart';
 import 'package:mandli/ui/core/theme/mandli_colors.dart';
 import 'package:mandli/ui/core/theme/mandli_theme.dart';
@@ -35,6 +38,8 @@ class RingTabView extends StatelessWidget {
     SharePayment targetPayment,
   ) {
     final refController = TextEditingController();
+    Uint8List? proofBytes;
+    String? proofName;
     String? localError;
 
     showModalBottomSheet<void>(
@@ -56,22 +61,45 @@ class RingTabView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Confirm you paid',
+                    'Upload payment proof',
                     style: MandliTheme.headingStyle(fontSize: 20),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Pay your host by UPI or bank transfer, then enter the reference number.',
+                    'Pay into your group account, attach your payment screenshot, and submit for host approval.',
                     style: MandliTheme.bodyStyle(
                       fontSize: 14,
                       color: MandliColors.mutedText,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final picked = await ImagePicker().pickImage(
+                        source: ImageSource.gallery,
+                        imageQuality: 75,
+                      );
+                      if (picked != null) {
+                        final bytes = await picked.readAsBytes();
+                        setSheetState(() {
+                          proofBytes = bytes;
+                          proofName = picked.name;
+                          localError = null;
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                    label: Text(
+                      proofBytes != null
+                          ? 'Screenshot attached ($proofName)'
+                          : 'Attach payment screenshot',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: refController,
                     decoration: const InputDecoration(
-                      labelText: 'UPI / bank reference number',
+                      labelText: 'Reference / note (optional if screenshot)',
                       hintText: 'e.g. 412398764821',
                     ),
                   ),
@@ -90,21 +118,28 @@ class RingTabView extends StatelessWidget {
                     listenable: viewModel,
                     builder: (context, _) {
                       return MandliPillButton(
-                        label: 'I have paid',
+                        label: 'Submit payment proof',
                         backgroundColor: MandliColors.plum,
                         isLoading: viewModel.isBusy,
                         onPressed: () async {
                           final ref = refController.text.trim();
-                          if (ref.isEmpty) {
+                          if (ref.isEmpty && proofBytes == null) {
                             setSheetState(
-                              () => localError = 'Enter your payment reference.',
+                              () => localError =
+                                  'Attach a screenshot or enter a reference.',
                             );
                             return;
                           }
+                          final ext = proofName != null &&
+                                  proofName!.contains('.')
+                              ? proofName!.split('.').last
+                              : 'jpg';
                           final ok = await viewModel.claimPayment(
                             cycleId: targetPayment.cycleId,
                             shareId: targetPayment.shareId,
                             reference: ref,
+                            proofBytes: proofBytes,
+                            proofExt: ext,
                           );
                           if (ok && sheetContext.mounted) {
                             Navigator.of(sheetContext).pop();

@@ -70,6 +70,7 @@ class SharePayment {
     required this.status,
     required this.source,
     this.reference,
+    this.proofPath,
     this.rejectionReason,
     this.confirmedAt,
   });
@@ -85,6 +86,7 @@ class SharePayment {
   final PaymentStatus status;
   final String source;
   final String? reference;
+  final String? proofPath;
   final String? rejectionReason;
   final DateTime? confirmedAt;
 }

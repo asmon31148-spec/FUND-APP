@@ -30,6 +30,7 @@ class FundLedgerViewModel extends ChangeNotifier {
 
   String? _selectedCycleId;
   String? get selectedCycleId => _selectedCycleId ?? _snapshot?.activeCycle?.id;
+  final Map<String, FundLedgerSnapshot> _cycleCache = {};
 
   bool _isLoading = true;
   bool get isLoading => _isLoading;
@@ -48,12 +49,16 @@ class FundLedgerViewModel extends ChangeNotifier {
 
     _subscription = _ledgerRepository.watchFundLedger(fundId).listen(
       (data) async {
-        _snapshot = _selectedCycleId == null
+        final resolved = _selectedCycleId == null
             ? data
             : await _ledgerRepository.getFundLedger(
                 fundId,
                 cycleId: _selectedCycleId,
               );
+        _snapshot = resolved;
+        if (resolved.activeCycle != null) {
+          _cycleCache[resolved.activeCycle!.id] = resolved;
+        }
         try {
           _deposits = await _protectionRepository.listDeposits(fundId);
         } catch (_) {}
@@ -73,6 +78,8 @@ class FundLedgerViewModel extends ChangeNotifier {
     required String cycleId,
     required String shareId,
     required String reference,
+    Uint8List? proofBytes,
+    String? proofExt,
   }) async {
     return _runAction(
       () => _ledgerRepository.claimPayment(
@@ -80,9 +87,14 @@ class FundLedgerViewModel extends ChangeNotifier {
         cycleId: cycleId,
         shareId: shareId,
         reference: reference,
+        proofBytes: proofBytes,
+        proofExt: proofExt,
       ),
     );
   }
+
+  Future<String?> getProofSignedUrl(String proofPath) =>
+      _ledgerRepository.getProofSignedUrl(proofPath);
 
   Future<bool> confirmPayment(String paymentId) async {
     return _runAction(
@@ -167,12 +179,29 @@ class FundLedgerViewModel extends ChangeNotifier {
   Future<void> selectCycle(String cycleId) async {
     _selectedCycleId = cycleId;
     _errorMessage = null;
-    await _runAction(() async {
-      _snapshot = await _ledgerRepository.getFundLedger(
+    final cached = _cycleCache[cycleId];
+    if (cached != null) {
+      _snapshot = cached;
+      notifyListeners();
+    }
+    try {
+      final fresh = await _ledgerRepository.getFundLedger(
         fundId,
         cycleId: cycleId,
       );
-    });
+      _cycleCache[cycleId] = fresh;
+      if (_selectedCycleId == cycleId) {
+        _snapshot = fresh;
+        notifyListeners();
+      }
+    } catch (e) {
+      final raw = e.toString();
+      final match = RegExp(r'message:\s*([^,\)]+)').firstMatch(raw);
+      _errorMessage = match != null
+          ? match.group(1)!.trim()
+          : raw.replaceFirst('StateError: ', '');
+      notifyListeners();
+    }
   }
 
   void clearError() {

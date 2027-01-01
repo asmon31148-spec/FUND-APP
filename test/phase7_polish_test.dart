@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mandli/data/repositories/auth_repository.dart';
 import 'package:mandli/data/repositories/fund_repository.dart';
@@ -29,9 +31,14 @@ class _OfflineLedgerRepository implements LedgerRepository {
     required String cycleId,
     required String shareId,
     required String reference,
+    Uint8List? proofBytes,
+    String? proofExt,
   }) async {
     throw StateError('Offline: could not reach server.');
   }
+
+  @override
+  Future<String?> getProofSignedUrl(String proofPath) async => null;
 
   @override
   Future<void> confirmPayment({

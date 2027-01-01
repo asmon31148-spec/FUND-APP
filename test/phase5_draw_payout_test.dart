@@ -112,24 +112,7 @@ void main() {
       if (draw.winnerUserId == 'user-2') riyaWins++;
       if (draw.winnerUserId == 'host-1') amanWins++;
 
-      // Payout blocked until guarantor accepts
-      await expectLater(
-        ledgerRepo.recordPayout(
-          fundId: created.fundId,
-          cycleId: cycle.id,
-          reference: 'PAY-$cycleNum',
-        ),
-        throwsStateError,
-      );
-
-      // Another member (Riya if Aman won, Aman if anyone else won) accepts as guarantor
-      activeUid = draw.winnerUserId == 'host-1' ? 'user-2' : 'host-1';
-      await ledgerRepo.acceptGuarantor(
-        fundId: created.fundId,
-        cycleId: cycle.id,
-      );
-
-      // Host records payout
+      // Host records payout directly after draw
       activeUid = 'host-1';
       await ledgerRepo.recordPayout(
         fundId: created.fundId,
