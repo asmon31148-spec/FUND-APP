@@ -106,7 +106,7 @@ class _MandliAppState extends State<MandliApp> {
     super.initState();
     _showingSplash = widget.showSplash;
     if (_showingSplash) {
-      Future<void>.delayed(const Duration(milliseconds: 900), () {
+      Future<void>.delayed(const Duration(milliseconds: 1650), () {
         if (mounted) setState(() => _showingSplash = false);
       });
     }
