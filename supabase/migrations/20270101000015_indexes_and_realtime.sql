@@ -65,8 +65,8 @@ create index if not exists idx_payouts_fund_id on public.payouts (fund_id);
 create index if not exists idx_payouts_cycle_id on public.payouts (cycle_id);
 
 create index if not exists idx_deposits_fund_id on public.deposits (fund_id);
-create index if not exists idx_deposits_membership_id on public.deposits (membership_id);
-create index if not exists idx_deposits_status on public.deposits (status);
+create index if not exists idx_deposits_share_id on public.deposits (share_id);
+create index if not exists idx_deposits_state on public.deposits (state);
 
 create index if not exists idx_audit_log_fund_created on public.audit_log (fund_id, created_at desc);
 create index if not exists idx_notifications_user_created on public.notifications (user_id, created_at desc);
