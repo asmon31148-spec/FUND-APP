@@ -153,6 +153,7 @@ with check (
 
 -- Only host/co-host OR the uploader (owner) can read payment proof screenshots.
 drop policy if exists "payment_proofs_select_member" on storage.objects;
+drop policy if exists "payment_proofs_select_host_or_owner" on storage.objects;
 create policy "payment_proofs_select_host_or_owner"
 on storage.objects for select to authenticated
 using (
