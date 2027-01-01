@@ -318,10 +318,8 @@ class _FundLobbyViewState extends State<FundLobbyView> {
               listenable: widget.viewModel,
               builder: (context, _) {
                 final vm = widget.viewModel;
-                if (vm.isLoading) {
-                  return const MandliListStateView.loading(
-                    message: 'Loading fund...',
-                  );
+                if (vm.isLoading && vm.detail == null) {
+                  return const FundLobbySkeleton();
                 }
                 final detail = vm.detail;
                 if (detail == null) {

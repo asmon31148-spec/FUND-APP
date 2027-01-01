@@ -7,7 +7,16 @@ class FundLobbyViewModel extends ChangeNotifier {
     required this._fundRepository,
     required this.fundId,
     String? initialInviteCode,
-  }) : _inviteCode = initialInviteCode;
+  }) : _inviteCode = initialInviteCode {
+    final cached = _memoryCache['${identityHashCode(_fundRepository)}:$fundId'];
+    if (cached != null) {
+      _detail = cached;
+      _inviteCode ??= cached.latestInviteCode;
+      _isLoading = false;
+    }
+  }
+
+  static final Map<String, FundDetail> _memoryCache = {};
 
   final FundRepository _fundRepository;
   final String fundId;
@@ -28,15 +37,21 @@ class FundLobbyViewModel extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
 
   Future<void> load() async {
-    _isLoading = true;
+    if (_detail == null) {
+      _isLoading = true;
+    }
     _errorMessage = null;
     notifyListeners();
 
     try {
-      _detail = await _fundRepository.getFundDetail(fundId);
-      _inviteCode ??= _detail?.latestInviteCode;
+      final fresh = await _fundRepository.getFundDetail(fundId);
+      _detail = fresh;
+      _memoryCache['${identityHashCode(_fundRepository)}:$fundId'] = fresh;
+      _inviteCode ??= fresh.latestInviteCode;
     } catch (_) {
-      _errorMessage = 'Could not load fund details.';
+      if (_detail == null) {
+        _errorMessage = 'Could not load fund details.';
+      }
     } finally {
       _isLoading = false;
       notifyListeners();

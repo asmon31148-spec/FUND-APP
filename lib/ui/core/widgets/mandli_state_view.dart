@@ -321,3 +321,77 @@ class FundLedgerSkeleton extends StatelessWidget {
     );
   }
 }
+
+/// Draft fund lobby skeleton matching `FundLobbyView` layout.
+class FundLobbySkeleton extends StatelessWidget {
+  const FundLobbySkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return _SkeletonPulse(
+      builder: (context, boneColor) {
+        return SingleChildScrollView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _bone(boneColor, 86, 26, radius: 20),
+              const SizedBox(height: 10),
+              _bone(boneColor, 240, 15),
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: MandliColors.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: MandliColors.divider),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _bone(boneColor, 110, 13),
+                    const SizedBox(height: 10),
+                    _bone(boneColor, 160, 26),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              _bone(boneColor, 130, 16),
+              const SizedBox(height: 12),
+              for (var i = 0; i < 3; i++) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: MandliColors.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: MandliColors.divider),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: boneColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(child: _bone(boneColor, 140, 15)),
+                      _bone(boneColor, 56, 20, radius: 12),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

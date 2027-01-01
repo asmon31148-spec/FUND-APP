@@ -1,10 +1,6 @@
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:open_filex/open_filex.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class AppUpdateInfo {
@@ -76,47 +72,14 @@ abstract final class AppUpdateService {
     }
   }
 
-  /// Downloads the APK inside the app with live progress and launches Android installer.
+  /// Opens the release / Play Store update URL in the system browser/installer.
+  /// (Avoids REQUEST_INSTALL_PACKAGES so Android Play Protect & Play Store stay happy.)
   static Future<void> downloadAndInstall(
     String url, {
     void Function(double progress)? onProgress,
   }) async {
-    if (kIsWeb || !Platform.isAndroid || !url.endsWith('.apk')) {
-      await openDownload(url);
-      return;
-    }
-
-    final client = http.Client();
-    try {
-      final request = http.Request('GET', Uri.parse(url));
-      final streamed = await client.send(request);
-      if (streamed.statusCode != 200) {
-        throw StateError('Download failed (${streamed.statusCode}).');
-      }
-
-      final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/orbit-update.apk');
-      final sink = file.openWrite();
-      final total = streamed.contentLength ?? 0;
-      var received = 0;
-
-      await for (final chunk in streamed.stream) {
-        sink.add(chunk);
-        received += chunk.length;
-        if (total > 0 && onProgress != null) {
-          onProgress((received / total).clamp(0.0, 1.0));
-        }
-      }
-      await sink.flush();
-      await sink.close();
-
-      await OpenFilex.open(
-        file.path,
-        type: 'application/vnd.android.package-archive',
-      );
-    } finally {
-      client.close();
-    }
+    onProgress?.call(1.0);
+    await openDownload(url);
   }
 
   static Future<void> openDownload(String url) async {

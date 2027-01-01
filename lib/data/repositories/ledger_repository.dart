@@ -1379,6 +1379,7 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
         dueDay: dueDay,
         totalDurationDays: totalDurationDays,
       );
+      await _recalculateUpcomingCycles(fundId);
       _pendingEdits.remove(fundId);
       await _notify(fundId);
       return 'applied';
@@ -1423,9 +1424,32 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
         dueDay: req.proposedDueDay,
         totalDurationDays: req.proposedTotalDurationDays,
       );
+      await _recalculateUpcomingCycles(fundId);
     }
     _pendingEdits.remove(fundId);
     await _notify(fundId);
+  }
+
+  Future<void> _recalculateUpcomingCycles(String fundId) async {
+    final detail = await _fundRepository.getFundDetail(fundId);
+    final list = _cycles[fundId];
+    if (list == null) return;
+    final startIst = (detail.fund.startedAt ?? DateTime.now()).toUtc().add(
+      const Duration(hours: 5, minutes: 30),
+    );
+    final draws = _draws[fundId] ?? const {};
+    for (var i = 0; i < list.length; i++) {
+      final c = list[i];
+      if (c.status == CycleStatus.collecting && !draws.containsKey(c.id)) {
+        list[i] = FundCycle(
+          id: c.id,
+          fundId: c.fundId,
+          number: c.number,
+          dueDate: detail.fund.computeCycleDueDate(startIst, c.number),
+          status: c.status,
+        );
+      }
+    }
   }
 
   void dispose() {
