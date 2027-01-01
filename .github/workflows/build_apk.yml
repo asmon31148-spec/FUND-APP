@@ -50,11 +50,11 @@ jobs:
             STORE_PASS=$(printf "%s" "$STORE_PASS" | tr -d '\r\n')
             KEY_PASS=$(printf "%s" "$KEY_PASS" | tr -d '\r\n')
             KEY_ALIAS=$(printf "%s" "$KEY_ALIAS" | tr -d '\r\n')
-            if keytool -list -keystore android/app/orbit-release.jks -alias "$KEY_ALIAS" -storepass "$STORE_PASS" >/dev/null 2>&1; then
+            if keytool -keypasswd -keystore android/app/orbit-release.jks -alias "$KEY_ALIAS" -storepass "$STORE_PASS" -keypass "$KEY_PASS" -new "$KEY_PASS" >/dev/null 2>&1; then
               printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=orbit-release.jks\n" \
                 "$STORE_PASS" "$KEY_PASS" "$KEY_ALIAS" > android/key.properties
             else
-              echo "::warning::Keystore secret mismatch; falling back to debug signing."
+              echo "::warning::Keystore alias or key password mismatch; falling back to debug signing."
               rm -f android/app/orbit-release.jks android/key.properties
             fi
           fi
