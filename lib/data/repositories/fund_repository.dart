@@ -17,6 +17,8 @@ abstract interface class FundRepository {
     required int dueDay,
     required int hostShares,
     int maxSharesPerMember = 2,
+    CycleFrequency cycleFrequency = CycleFrequency.monthly,
+    int? cycleIntervalDays,
   });
 
   Future<String> resetInviteCode(String fundId);
@@ -165,6 +167,8 @@ class SupabaseFundRepository implements FundRepository {
     required int dueDay,
     required int hostShares,
     int maxSharesPerMember = 2,
+    CycleFrequency cycleFrequency = CycleFrequency.monthly,
+    int? cycleIntervalDays,
   }) async {
     final code = InviteCodeService.generateCode();
     final hash = InviteCodeService.hashCodeValue(code);
@@ -179,6 +183,8 @@ class SupabaseFundRepository implements FundRepository {
         'p_invite_hash': hash,
         'p_host_shares': hostShares,
         'p_max_shares_per_member': maxSharesPerMember,
+        'p_cycle_frequency': cycleFrequency.apiValue,
+        'p_cycle_interval_days': cycleIntervalDays,
       },
     );
 
@@ -355,6 +361,10 @@ class SupabaseFundRepository implements FundRepository {
       totalShares: (row['total_shares'] as num).toInt(),
       dueDay: (row['due_day'] as num).toInt(),
       maxSharesPerMember: (row['max_shares_per_member'] as num?)?.toInt() ?? 2,
+      cycleFrequency: CycleFrequency.fromString(
+        (row['cycle_frequency'] as String?) ?? 'monthly',
+      ),
+      cycleIntervalDays: (row['cycle_interval_days'] as num?)?.toInt(),
       createdBy: row['created_by'] as String,
       startedAt: row['started_at'] != null
           ? DateTime.parse(row['started_at'] as String)
@@ -415,6 +425,8 @@ class LocalPreviewFundRepository implements FundRepository {
     required int dueDay,
     required int hostShares,
     int maxSharesPerMember = 2,
+    CycleFrequency cycleFrequency = CycleFrequency.monthly,
+    int? cycleIntervalDays,
   }) async {
     if (name.trim().isEmpty) throw ArgumentError('Fund name is required.');
     if (instalmentPaise <= 0) throw ArgumentError('Instalment must be > 0.');
@@ -442,6 +454,8 @@ class LocalPreviewFundRepository implements FundRepository {
       totalShares: totalShares,
       dueDay: dueDay,
       maxSharesPerMember: maxSharesPerMember,
+      cycleFrequency: cycleFrequency,
+      cycleIntervalDays: cycleIntervalDays,
       createdBy: uid,
     );
     _inviteCodes[fundId] = code;

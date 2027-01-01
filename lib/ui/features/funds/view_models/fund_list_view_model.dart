@@ -41,6 +41,8 @@ class FundListViewModel extends ChangeNotifier {
     required int dueDay,
     required int hostShares,
     int maxSharesPerMember = 2,
+    CycleFrequency cycleFrequency = CycleFrequency.monthly,
+    int? cycleIntervalDays,
   }) async {
     _isBusy = true;
     _errorMessage = null;
@@ -54,6 +56,8 @@ class FundListViewModel extends ChangeNotifier {
         dueDay: dueDay,
         hostShares: hostShares,
         maxSharesPerMember: maxSharesPerMember,
+        cycleFrequency: cycleFrequency,
+        cycleIntervalDays: cycleIntervalDays,
       );
       await loadFunds();
       return result;

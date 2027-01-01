@@ -44,6 +44,36 @@ enum MembershipStatus {
   }
 }
 
+enum CycleFrequency {
+  weekly,
+  biweekly,
+  monthly,
+  custom;
+
+  static CycleFrequency fromString(String value) {
+    return switch (value) {
+      'weekly' => CycleFrequency.weekly,
+      'biweekly' => CycleFrequency.biweekly,
+      'custom' => CycleFrequency.custom,
+      _ => CycleFrequency.monthly,
+    };
+  }
+
+  String get apiValue => switch (this) {
+        CycleFrequency.weekly => 'weekly',
+        CycleFrequency.biweekly => 'biweekly',
+        CycleFrequency.monthly => 'monthly',
+        CycleFrequency.custom => 'custom',
+      };
+
+  String get label => switch (this) {
+        CycleFrequency.weekly => 'Weekly',
+        CycleFrequency.biweekly => 'Every 2 weeks',
+        CycleFrequency.monthly => 'Monthly',
+        CycleFrequency.custom => 'Custom days',
+      };
+}
+
 class Fund {
   const Fund({
     required this.id,
@@ -54,6 +84,8 @@ class Fund {
     required this.dueDay,
     required this.maxSharesPerMember,
     required this.createdBy,
+    this.cycleFrequency = CycleFrequency.monthly,
+    this.cycleIntervalDays,
     this.startedAt,
   });
 
@@ -65,6 +97,8 @@ class Fund {
   final int dueDay;
   final int maxSharesPerMember;
   final String createdBy;
+  final CycleFrequency cycleFrequency;
+  final int? cycleIntervalDays;
   final DateTime? startedAt;
 
   int get potPaise => instalmentPaise * totalShares;

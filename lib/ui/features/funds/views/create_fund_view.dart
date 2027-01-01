@@ -21,6 +21,8 @@ class _CreateFundViewState extends State<CreateFundView> {
   final _instalmentController = TextEditingController(text: '500');
   final _sharesController = TextEditingController(text: '10');
   final _dueDayController = TextEditingController(text: '5');
+  final _customDaysController = TextEditingController(text: '10');
+  CycleFrequency _cycleFrequency = CycleFrequency.monthly;
   int _maxSharesPerMember = 2;
   int _hostShares = 1;
   String? _validationError;
@@ -31,6 +33,7 @@ class _CreateFundViewState extends State<CreateFundView> {
     _instalmentController.dispose();
     _sharesController.dispose();
     _dueDayController.dispose();
+    _customDaysController.dispose();
     super.dispose();
   }
 
@@ -124,6 +127,15 @@ class _CreateFundViewState extends State<CreateFundView> {
                           dueDay: _dueDay,
                           hostShares: _hostShares,
                           maxSharesPerMember: _maxSharesPerMember,
+                          cycleFrequency: _cycleFrequency,
+                          cycleIntervalDays:
+                              _cycleFrequency == CycleFrequency.custom
+                                  ? (int.tryParse(
+                                            _customDaysController.text.trim(),
+                                          ) ??
+                                          10)
+                                      .clamp(1, 365)
+                                  : null,
                         );
                         if (!mounted || !sheetContext.mounted) return;
                         if (result != null) {
@@ -174,15 +186,51 @@ class _CreateFundViewState extends State<CreateFundView> {
                     controller: _instalmentController,
                     keyboardType: TextInputType.number,
                     onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                      labelText: 'Monthly instalment (₹)',
+                    decoration: InputDecoration(
+                      labelText:
+                          '${_cycleFrequency.label} deposit amount (₹)',
                       hintText: '500',
                       prefixText: '₹',
                     ),
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Total shares / members (1 share = 1 month)',
+                    'Payment schedule (how often)',
+                    style: MandliTheme.bodyStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final freq in CycleFrequency.values)
+                        ChoiceChip(
+                          label: Text(freq.label),
+                          selected: _cycleFrequency == freq,
+                          onSelected: (_) {
+                            setState(() => _cycleFrequency = freq);
+                          },
+                        ),
+                    ],
+                  ),
+                  if (_cycleFrequency == CycleFrequency.custom) ...[
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _customDaysController,
+                      keyboardType: TextInputType.number,
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(
+                        labelText: 'Days between each cycle',
+                        hintText: '10',
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  Text(
+                    'Total shares / draws',
                     style: MandliTheme.bodyStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -220,16 +268,19 @@ class _CreateFundViewState extends State<CreateFundView> {
                       hintText: '10',
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _dueDayController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Monthly money deposit date (1 to 28)',
-                      hintText: '5',
-                      helperText: 'Day of every month members pay into the pot',
+                  if (_cycleFrequency == CycleFrequency.monthly) ...[
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _dueDayController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Monthly money deposit date (1 to 28)',
+                        hintText: '5',
+                        helperText:
+                            'Day of every month members pay into the pot',
+                      ),
                     ),
-                  ),
+                  ],
                   const SizedBox(height: 16),
                   Text(
                     'Max shares one person can hold',
@@ -282,8 +333,8 @@ class _CreateFundViewState extends State<CreateFundView> {
                   const SizedBox(height: 20),
                   Text(
                     potPaise > 0 && _totalShares >= 2
-                        ? 'Pot ${formatRupeesFromPaise(potPaise)} · $_totalShares cycles'
-                        : 'Enter instalment and shares to see pot',
+                        ? 'Pot ${formatRupeesFromPaise(potPaise)} · $_totalShares ${_cycleFrequency.label.toLowerCase()} cycles'
+                        : 'Enter amount and shares to see pot',
                     style: MandliTheme.headingStyle(
                       fontSize: 17,
                       color: MandliColors.jade,
