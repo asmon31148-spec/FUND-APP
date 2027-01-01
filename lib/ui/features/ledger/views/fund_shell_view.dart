@@ -129,7 +129,7 @@ class _FundShellViewState extends State<FundShellView>
               builder: (context, _) {
                 final vm = widget.viewModel;
                 if (vm.isLoading && vm.snapshot == null) {
-                  return const MandliListSkeleton();
+                  return const FundLedgerSkeleton();
                 }
                 final snapshot = vm.snapshot;
                 if (snapshot == null) {

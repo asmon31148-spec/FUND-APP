@@ -128,17 +128,16 @@ class MandliOfflineBanner extends StatelessWidget {
   }
 }
 
-/// Skeleton placeholder list shown while initial data loads (no blank spinner).
-class MandliListSkeleton extends StatefulWidget {
-  const MandliListSkeleton({super.key, this.itemCount = 3});
+class _SkeletonPulse extends StatefulWidget {
+  const _SkeletonPulse({required this.builder});
 
-  final int itemCount;
+  final Widget Function(BuildContext context, Color boneColor) builder;
 
   @override
-  State<MandliListSkeleton> createState() => _MandliListSkeletonState();
+  State<_SkeletonPulse> createState() => _SkeletonPulseState();
 }
 
-class _MandliListSkeletonState extends State<MandliListSkeleton>
+class _SkeletonPulseState extends State<_SkeletonPulse>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
 
@@ -165,10 +164,37 @@ class _MandliListSkeletonState extends State<MandliListSkeleton>
       builder: (context, _) {
         final alpha = reduceMotion ? 0.5 : (0.35 + 0.3 * _controller.value);
         final boneColor = MandliColors.ringTrack.withValues(alpha: alpha);
+        return widget.builder(context, boneColor);
+      },
+    );
+  }
+}
+
+Widget _bone(Color color, double width, double height, {double radius = 8}) {
+  return Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(radius),
+    ),
+  );
+}
+
+/// Home "My funds" skeleton matching `_OrbitFundCard` layout.
+class MandliListSkeleton extends StatelessWidget {
+  const MandliListSkeleton({super.key, this.itemCount = 3});
+
+  final int itemCount;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SkeletonPulse(
+      builder: (context, boneColor) {
         return ListView.separated(
           padding: const EdgeInsets.all(16),
           physics: const NeverScrollableScrollPhysics(),
-          itemCount: widget.itemCount,
+          itemCount: itemCount,
           separatorBuilder: (_, _) => const SizedBox(height: 12),
           itemBuilder: (_, _) => Container(
             padding: const EdgeInsets.all(16),
@@ -181,10 +207,11 @@ class _MandliListSkeletonState extends State<MandliListSkeleton>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      width: 44,
-                      height: 44,
+                      width: 46,
+                      height: 46,
                       decoration: BoxDecoration(
                         color: boneColor,
                         shape: BoxShape.circle,
@@ -195,39 +222,99 @@ class _MandliListSkeletonState extends State<MandliListSkeleton>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            height: 16,
-                            width: 150,
-                            decoration: BoxDecoration(
-                              color: boneColor,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
+                          Row(
+                            children: [
+                              Expanded(child: _bone(boneColor, 130, 17)),
+                              const SizedBox(width: 12),
+                              _bone(boneColor, 62, 22, radius: 20),
+                            ],
                           ),
-                          const SizedBox(height: 8),
-                          Container(
-                            height: 12,
-                            width: 200,
-                            decoration: BoxDecoration(
-                              color: boneColor,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
+                          const SizedBox(height: 7),
+                          _bone(boneColor, 180, 13),
                         ],
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 14),
-                Container(
-                  height: 7,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: boneColor,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _bone(boneColor, 110, 12),
+                    _bone(boneColor, 72, 12),
+                  ],
+                ),
+                const SizedBox(height: 7),
+                _bone(boneColor, double.infinity, 7, radius: 6),
+                const SizedBox(height: 12),
+                const Divider(height: 1),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _bone(boneColor, 120, 12),
+                    _bone(boneColor, 76, 12),
+                  ],
                 ),
               ],
             ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Active fund ledger skeleton matching `FundShellView` + `RingTabView` layout.
+class FundLedgerSkeleton extends StatelessWidget {
+  const FundLedgerSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return _SkeletonPulse(
+      builder: (context, boneColor) {
+        return SingleChildScrollView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  _bone(boneColor, 82, 32, radius: 16),
+                  const SizedBox(width: 8),
+                  _bone(boneColor, 82, 32, radius: 16),
+                  const SizedBox(width: 8),
+                  _bone(boneColor, 82, 32, radius: 16),
+                ],
+              ),
+              const SizedBox(height: 28),
+              Container(
+                width: 186,
+                height: 186,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: boneColor, width: 18),
+                ),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _bone(boneColor, 76, 26),
+                      const SizedBox(height: 6),
+                      _bone(boneColor, 64, 13),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+              _bone(boneColor, 175, 18),
+              const SizedBox(height: 8),
+              _bone(boneColor, 130, 14),
+              const SizedBox(height: 12),
+              _bone(boneColor, 110, 26, radius: 20),
+              const SizedBox(height: 28),
+              _bone(boneColor, double.infinity, 48, radius: 24),
+            ],
           ),
         );
       },
