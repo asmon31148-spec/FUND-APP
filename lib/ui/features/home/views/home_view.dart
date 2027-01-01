@@ -22,7 +22,7 @@ import 'package:mandli/ui/features/ledger/views/fund_shell_view.dart';
 import 'package:mandli/ui/features/profile/views/account_view.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Home ("My funds") screen wired to Phase 3 create, join, and fund lobby flows.
+/// Home ("My funds") screen with emerald hero header, summary card, and fund cards.
 class HomeView extends StatefulWidget {
   const HomeView({
     super.key,
@@ -42,6 +42,12 @@ class HomeView extends StatefulWidget {
 }
 
 class _HomeViewState extends State<HomeView> {
+  static const Color _heroDark = Color(0xFF042B1D);
+  static const Color _heroMid = Color(0xFF0B4D34);
+  static const Color _heroLight = Color(0xFF13734E);
+  static const Color _cardDark = Color(0xFF053322);
+  static const Color _emeraldBright = Color(0xFF34D399);
+
   late final FundListViewModel _fundListViewModel;
 
   @override
@@ -149,208 +155,108 @@ class _HomeViewState extends State<HomeView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: ListenableBuilder(
-              listenable: Listenable.merge([
-                widget.authViewModel,
-                _fundListViewModel,
-              ]),
-              builder: (context, _) {
-                final name = widget.authViewModel.user?.displayName ?? 'Friend';
-                final funds = _fundListViewModel.funds;
+      backgroundColor: MandliColors.cream,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: ListenableBuilder(
+            listenable: Listenable.merge([
+              widget.authViewModel,
+              _fundListViewModel,
+            ]),
+            builder: (context, _) {
+              final name = widget.authViewModel.user?.displayName ?? 'Friend';
+              final funds = _fundListViewModel.funds;
+              final totalPotPaise = funds.fold<int>(
+                0,
+                (sum, f) => sum + f.potPaise,
+              );
+              final activeCount = funds
+                  .where((f) => f.status == FundStatus.active)
+                  .length;
+              final draftCount = funds
+                  .where((f) => f.status == FundStatus.draft)
+                  .length;
 
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 12, 10),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'My funds',
-                              style: MandliTheme.headingStyle(fontSize: 26),
-                            ),
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _HeroHeader(
+                    userName: name,
+                    totalPotPaise: totalPotPaise,
+                    activeCount: activeCount,
+                    draftCount: draftCount,
+                    onAlertsTap: () {
+                      Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) => AlertsView(
+                            protectionRepository: widget.protectionRepository,
                           ),
-                          IconButton(
-                            tooltip: 'Alerts',
-                            icon: const Icon(
-                              Icons.notifications_none_rounded,
-                              color: MandliColors.plum,
-                            ),
-                            onPressed: () {
-                              Navigator.of(context).push<void>(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => AlertsView(
-                                    protectionRepository:
-                                        widget.protectionRepository,
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                          const SizedBox(width: 4),
-                          Semantics(
-                            label: name,
-                            button: true,
-                            child: Tooltip(
-                              message: name,
-                              child: InkWell(
-                                customBorder: const CircleBorder(),
-                                onTap: () {
-                                  Navigator.of(context).push<void>(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => AccountView(
-                                        authViewModel: widget.authViewModel,
-                                      ),
-                                    ),
-                                  );
-                                },
-                                child: CircleAvatar(
-                                  radius: 18,
-                                  backgroundColor: MandliColors.plum,
-                                  child: Text(
-                                    name.trim().isNotEmpty
-                                        ? name.trim()[0].toUpperCase()
-                                        : 'O',
-                                    style: MandliTheme.headingStyle(
-                                      fontSize: 15,
-                                      color: MandliColors.surface,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      );
+                    },
+                    onAccountTap: () {
+                      Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              AccountView(authViewModel: widget.authViewModel),
+                        ),
+                      );
+                    },
+                  ),
+                  if (_fundListViewModel.errorMessage != null &&
+                      funds.isNotEmpty)
+                    MandliOfflineBanner(
+                      message: _fundListViewModel.errorMessage!,
+                      onRetry: _fundListViewModel.loadFunds,
                     ),
-                    const Divider(),
-                    if (_fundListViewModel.errorMessage != null &&
-                        funds.isNotEmpty)
-                      MandliOfflineBanner(
-                        message: _fundListViewModel.errorMessage!,
-                        onRetry: _fundListViewModel.loadFunds,
-                      ),
-                    Expanded(
-                      child: _fundListViewModel.isLoading
-                          ? const MandliListStateView.loading(
-                              message: 'Loading your funds...',
-                            )
-                          : _fundListViewModel.errorMessage != null &&
-                                funds.isEmpty
-                          ? MandliListStateView.error(
-                              message: _fundListViewModel.errorMessage!,
-                              onRetry: _fundListViewModel.loadFunds,
-                            )
-                          : funds.isEmpty
-                          ? Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 24,
+                  Expanded(
+                    child: _fundListViewModel.isLoading
+                        ? const MandliListStateView.loading(
+                            message: 'Loading your funds...',
+                          )
+                        : _fundListViewModel.errorMessage != null &&
+                              funds.isEmpty
+                        ? MandliListStateView.error(
+                            message: _fundListViewModel.errorMessage!,
+                            onRetry: _fundListViewModel.loadFunds,
+                          )
+                        : funds.isEmpty
+                        ? _EmptyFundsBody(
+                            onCreateFund: _openCreateFund,
+                            onJoinFund: _openJoinFund,
+                          )
+                        : RefreshIndicator(
+                            color: _heroMid,
+                            onRefresh: _fundListViewModel.loadFunds,
+                            child: ListView.separated(
+                              padding: const EdgeInsets.fromLTRB(
+                                16,
+                                16,
+                                16,
+                                16,
                               ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const MandliRing(
-                                    size: 132,
-                                    strokeWidth: 14,
-                                    totalSegments: 10,
-                                    paidSegments: 0,
-                                    dueSegments: 0,
-                                    centerChild: Icon(
-                                      Icons.group_outlined,
-                                      size: 34,
-                                      color: MandliColors.mutedText,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 24),
-                                  Text(
-                                    'No funds yet',
-                                    style: MandliTheme.headingStyle(
-                                      fontSize: 22,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    'Start a new fund with friends or join one with an 8-character invite code.',
-                                    textAlign: TextAlign.center,
-                                    style: MandliTheme.bodyStyle(
-                                      color: MandliColors.mutedText,
-                                    ),
-                                  ),
-                                  const Spacer(),
-                                  MandliPillButton(
-                                    label: 'Create fund',
-                                    backgroundColor: MandliColors.plum,
-                                    onPressed: _openCreateFund,
-                                  ),
+                              itemCount: funds.length,
+                              separatorBuilder: (_, _) =>
                                   const SizedBox(height: 12),
-                                  MandliPillButton(
-                                    label: 'Join with code',
-                                    backgroundColor: MandliColors.ink,
-                                    onPressed: _openJoinFund,
-                                  ),
-                                ],
-                              ),
-                            )
-                          : Column(
-                              children: [
-                                _FundsOverview(funds: funds),
-                                Expanded(
-                                  child: RefreshIndicator(
-                                    onRefresh: _fundListViewModel.loadFunds,
-                                    child: ListView.separated(
-                                      itemCount: funds.length,
-                                      separatorBuilder: (_, _) =>
-                                          const Divider(),
-                                      itemBuilder: (context, index) {
-                                        final fund = funds[index];
-                                        return _FundRow(
-                                          fund: fund,
-                                          onTap: () => _openFund(fund),
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    12,
-                                    16,
-                                    16,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: MandliPillButton(
-                                          label: 'Create fund',
-                                          backgroundColor: MandliColors.plum,
-                                          onPressed: _openCreateFund,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: MandliPillButton(
-                                          label: 'Join code',
-                                          backgroundColor: MandliColors.ink,
-                                          onPressed: _openJoinFund,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
+                              itemBuilder: (context, index) {
+                                final fund = funds[index];
+                                return _OrbitFundCard(
+                                  fund: fund,
+                                  onTap: () => _openFund(fund),
+                                );
+                              },
                             ),
+                          ),
+                  ),
+                  if (funds.isNotEmpty)
+                    _BottomActionBar(
+                      onCreateFund: _openCreateFund,
+                      onJoinFund: _openJoinFund,
                     ),
-                  ],
-                );
-              },
-            ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -358,124 +264,669 @@ class _HomeViewState extends State<HomeView> {
   }
 }
 
-class _FundsOverview extends StatelessWidget {
-  const _FundsOverview({required this.funds});
-  final List<Fund> funds;
+class _HeroHeader extends StatelessWidget {
+  const _HeroHeader({
+    required this.userName,
+    required this.totalPotPaise,
+    required this.activeCount,
+    required this.draftCount,
+    required this.onAlertsTap,
+    required this.onAccountTap,
+  });
+
+  final String userName;
+  final int totalPotPaise;
+  final int activeCount;
+  final int draftCount;
+  final VoidCallback onAlertsTap;
+  final VoidCallback onAccountTap;
 
   @override
   Widget build(BuildContext context) {
-    final active = funds.where((fund) => fund.status == FundStatus.active).length;
-    final drafts = funds.where((fund) => fund.status == FundStatus.draft).length;
-    final combinedPotPaise = funds.fold<int>(0, (sum, fund) => sum + fund.potPaise);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft, end: Alignment.bottomRight,
-            colors: [MandliColors.ink, MandliColors.plum],
-          ),
-          borderRadius: BorderRadius.circular(22),
+    final initial = userName.trim().isNotEmpty
+        ? userName.trim()[0].toUpperCase()
+        : 'O';
+
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            _HomeViewState._heroDark,
+            _HomeViewState._heroMid,
+            _HomeViewState._heroLight,
+          ],
         ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('YOUR FUND OVERVIEW',
-            style: MandliTheme.bodyStyle(color: MandliColors.surface.withValues(alpha: 0.72), fontSize: 10, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 7),
-          Text(formatRupeesFromPaise(combinedPotPaise),
-            style: MandliTheme.headingStyle(color: MandliColors.surface, fontSize: 25)),
-          Text('Combined pot value',
-            style: MandliTheme.bodyStyle(color: MandliColors.surface.withValues(alpha: 0.76), fontSize: 12)),
-          const SizedBox(height: 15),
-          Row(children: [
-            _OverviewMetric(label: 'Active', value: '$active', color: const Color(0xFF9BE2C5)),
-            const SizedBox(width: 22),
-            _OverviewMetric(label: 'Drafts', value: '$drafts', color: const Color(0xFFFFD58A)),
-            const SizedBox(width: 22),
-            _OverviewMetric(label: 'Total funds', value: '\${funds.length}', color: MandliColors.surface),
-          ]),
-        ]),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 10, 16, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.asset(
+                      'assets/icon/orbit_icon.png',
+                      width: 34,
+                      height: 34,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.savings_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Orbit',
+                    style: MandliTheme.headingStyle(
+                      fontSize: 21,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    tooltip: 'Alerts',
+                    icon: const Icon(
+                      Icons.notifications_none_rounded,
+                      color: Colors.white,
+                    ),
+                    onPressed: onAlertsTap,
+                  ),
+                  const SizedBox(width: 4),
+                  Semantics(
+                    label: userName,
+                    button: true,
+                    child: Tooltip(
+                      message: userName,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: onAccountTap,
+                        child: CircleAvatar(
+                          radius: 18,
+                          backgroundColor: MandliColors.plum,
+                          child: Text(
+                            initial,
+                            style: MandliTheme.headingStyle(
+                              fontSize: 15,
+                              color: MandliColors.surface,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'My funds',
+                style: MandliTheme.headingStyle(
+                  fontSize: 28,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Manage your funds, track progress and stay on top of your contributions.',
+                style: MandliTheme.bodyStyle(
+                  fontSize: 13.5,
+                  color: Colors.white.withValues(alpha: 0.78),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  color: _HomeViewState._cardDark.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.14),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.22),
+                      blurRadius: 14,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: IntrinsicHeight(
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: _HomeViewState._emeraldBright.withValues(
+                            alpha: 0.15,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.trending_up_rounded,
+                          color: _HomeViewState._emeraldBright,
+                          size: 22,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 3,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'Total Pot Value',
+                              style: MandliTheme.bodyStyle(
+                                fontSize: 11.5,
+                                color: Colors.white.withValues(alpha: 0.72),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                formatRupeesFromPaise(totalPotPaise),
+                                style: MandliTheme.headingStyle(
+                                  fontSize: 22,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      VerticalDivider(
+                        width: 18,
+                        thickness: 1,
+                        color: Colors.white.withValues(alpha: 0.14),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: _StatCounter(
+                          label: 'Active',
+                          value: '$activeCount',
+                          valueColor: _HomeViewState._emeraldBright,
+                        ),
+                      ),
+                      VerticalDivider(
+                        width: 14,
+                        thickness: 1,
+                        color: Colors.white.withValues(alpha: 0.14),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: _StatCounter(
+                          label: 'Draft',
+                          value: '$draftCount',
+                          valueColor: MandliColors.marigold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
-class _OverviewMetric extends StatelessWidget {
-  const _OverviewMetric({required this.label, required this.value, required this.color});
+class _StatCounter extends StatelessWidget {
+  const _StatCounter({
+    required this.label,
+    required this.value,
+    required this.valueColor,
+  });
+
   final String label;
   final String value;
-  final Color color;
+  final Color valueColor;
 
   @override
-  Widget build(BuildContext context) => Expanded(
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(value, style: MandliTheme.headingStyle(color: color, fontSize: 18)),
-      Text(label, style: MandliTheme.bodyStyle(color: MandliColors.surface.withValues(alpha: 0.72), fontSize: 11)),
-    ]),
-  );
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: MandliTheme.bodyStyle(
+            fontSize: 11.5,
+            color: Colors.white.withValues(alpha: 0.72),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: MandliTheme.headingStyle(fontSize: 20, color: valueColor),
+        ),
+      ],
+    );
+  }
 }
 
-class _FundRow extends StatelessWidget {
-  const _FundRow({required this.fund, required this.onTap});
+class _EmptyFundsBody extends StatelessWidget {
+  const _EmptyFundsBody({required this.onCreateFund, required this.onJoinFund});
+
+  final VoidCallback onCreateFund;
+  final VoidCallback onJoinFund;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(height: 16),
+          const MandliRing(
+            size: 124,
+            strokeWidth: 14,
+            totalSegments: 10,
+            paidSegments: 0,
+            dueSegments: 0,
+            centerChild: Icon(
+              Icons.group_outlined,
+              size: 32,
+              color: MandliColors.mutedText,
+            ),
+          ),
+          const SizedBox(height: 22),
+          Text('No funds yet', style: MandliTheme.headingStyle(fontSize: 22)),
+          const SizedBox(height: 8),
+          Text(
+            'Start a new fund with friends or join one with an 8-character invite code.',
+            textAlign: TextAlign.center,
+            style: MandliTheme.bodyStyle(color: MandliColors.mutedText),
+          ),
+          const SizedBox(height: 28),
+          MandliPillButton(
+            label: 'Create fund',
+            backgroundColor: _HomeViewState._heroMid,
+            onPressed: onCreateFund,
+          ),
+          const SizedBox(height: 12),
+          MandliPillButton(
+            label: 'Join with code',
+            backgroundColor: MandliColors.ink,
+            onPressed: onJoinFund,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OrbitFundCard extends StatelessWidget {
+  const _OrbitFundCard({required this.fund, required this.onTap});
+
   final Fund fund;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final (Color accent, IconData icon, String statusText) = switch (fund.status) {
-      FundStatus.active => (MandliColors.jade, Icons.autorenew_rounded, 'Active'),
-      FundStatus.completed => (MandliColors.plum, Icons.check_circle_rounded, 'Completed'),
-      FundStatus.draft => (MandliColors.marigold, Icons.schedule_rounded, 'Draft'),
+    final (
+      Color accent,
+      Color badgeBg,
+      Color pillText,
+      IconData icon,
+      String statusText,
+    ) = switch (fund.status) {
+      FundStatus.active => (
+        MandliColors.jade,
+        MandliColors.jade.withValues(alpha: 0.14),
+        MandliColors.jade,
+        Icons.savings_rounded,
+        'Active',
+      ),
+      FundStatus.completed => (
+        MandliColors.plum,
+        MandliColors.plum.withValues(alpha: 0.12),
+        MandliColors.plum,
+        Icons.verified_rounded,
+        'Completed',
+      ),
+      FundStatus.draft => (
+        MandliColors.marigold,
+        MandliColors.marigold.withValues(alpha: 0.16),
+        MandliColors.amber,
+        Icons.groups_rounded,
+        'Draft',
+      ),
     };
-    final cycleLabel = fund.cycleFrequency == CycleFrequency.custom
-        ? 'Every \${fund.cycleIntervalDays ?? 30} days'
-        : fund.cycleFrequency.label;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Material(
-        color: MandliColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18), onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: MandliColors.divider.withValues(alpha: 0.8)),
-            ),
-            child: Row(children: [
-              Container(
-                width: 48, height: 48,
-                decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(15)),
-                child: Icon(icon, size: 23, color: accent),
+    final scheduleText = fund.startedAt != null
+        ? 'Started ${_formatShortDate(fund.startedAt!)}'
+        : 'Due day ${fund.dueDay} · ${fund.effectiveDurationDays}d';
+
+    final progressRatio = switch (fund.status) {
+      FundStatus.completed => 1.0,
+      FundStatus.active => 0.35,
+      FundStatus.draft => 0.0,
+    };
+
+    return Material(
+      color: MandliColors.surface,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: MandliColors.divider),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
               ),
-              const SizedBox(width: 13),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Expanded(child: Text(fund.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: MandliTheme.headingStyle(fontSize: 16))),
-                  const SizedBox(width: 7),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-                    child: Text(statusText, style: MandliTheme.bodyStyle(fontSize: 11, fontWeight: FontWeight.w700,
-                      color: accent == MandliColors.marigold ? MandliColors.amber : accent)),
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: badgeBg,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(icon, size: 22, color: pillText),
                   ),
-                ]),
-                const SizedBox(height: 7),
-                Text(formatRupeesFromPaise(fund.potPaise),
-                  style: MandliTheme.headingStyle(fontSize: 18, color: MandliColors.ink)),
-                const SizedBox(height: 2),
-                Text('\${fund.totalCycles} cycles  ·  $cycleLabel',
-                  style: MandliTheme.bodyStyle(fontSize: 12, color: MandliColors.mutedText)),
-              ])),
-              const SizedBox(width: 4),
-              const Icon(Icons.chevron_right_rounded, color: MandliColors.mutedText),
-            ]),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                fund.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: MandliTheme.headingStyle(fontSize: 17.5),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: badgeBg,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: BoxDecoration(
+                                      color: pillText,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    statusText,
+                                    style: MandliTheme.bodyStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: pillText,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Pot ${formatRupeesFromPaise(fund.potPaise)} · '
+                          '${fund.totalCycles} ${fund.cycleFrequency.label.toLowerCase()} cycles',
+                          style: MandliTheme.bodyStyle(
+                            fontSize: 13.5,
+                            color: MandliColors.mutedText,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      fund.status == FundStatus.draft
+                          ? 'Lobby setup · ${formatRupeesFromPaise(fund.instalmentPaise)} / share'
+                          : '${formatRupeesFromPaise(fund.instalmentPaise)} / cycle',
+                      style: MandliTheme.bodyStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: fund.status == FundStatus.draft
+                            ? MandliColors.ink
+                            : pillText,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    'Pot ${formatRupeesFromPaise(fund.potPaise)}',
+                    style: MandliTheme.bodyStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: MandliColors.mutedText,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 7),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: progressRatio,
+                  minHeight: 7,
+                  backgroundColor: MandliColors.ringTrack.withValues(
+                    alpha: 0.7,
+                  ),
+                  valueColor: AlwaysStoppedAnimation<Color>(accent),
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Divider(height: 1),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Icon(
+                    fund.startedAt != null
+                        ? Icons.calendar_today_rounded
+                        : Icons.edit_calendar_rounded,
+                    size: 15,
+                    color: MandliColors.mutedText,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      scheduleText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: MandliTheme.bodyStyle(
+                        fontSize: 12.5,
+                        color: MandliColors.mutedText,
+                      ),
+                    ),
+                  ),
+                  const Icon(
+                    Icons.people_outline_rounded,
+                    size: 16,
+                    color: MandliColors.mutedText,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    '${fund.totalShares} Shares',
+                    style: MandliTheme.bodyStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: MandliColors.mutedText,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: MandliColors.mutedText,
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
+      ),
+    );
+  }
+
+  static String _formatShortDate(DateTime date) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final local = date.toLocal();
+    return '${local.day} ${months[local.month - 1]} ${local.year}';
+  }
+}
+
+class _BottomActionBar extends StatelessWidget {
+  const _BottomActionBar({
+    required this.onCreateFund,
+    required this.onJoinFund,
+  });
+
+  final VoidCallback onCreateFund;
+  final VoidCallback onJoinFund;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        12 + MediaQuery.paddingOf(context).bottom,
+      ),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            MandliColors.cream.withValues(alpha: 0.9),
+            const Color(0xFFE7F2EC),
+          ],
+        ),
+        border: const Border(top: BorderSide(color: MandliColors.divider)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: SizedBox(
+              height: 48,
+              child: FilledButton.icon(
+                onPressed: onCreateFund,
+                style: FilledButton.styleFrom(
+                  backgroundColor: _HomeViewState._heroMid,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                ),
+                icon: const Icon(Icons.add_rounded, size: 20),
+                label: Text(
+                  'Create fund',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MandliTheme.headingStyle(
+                    fontSize: 15,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: SizedBox(
+              height: 48,
+              child: OutlinedButton.icon(
+                onPressed: onJoinFund,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: MandliColors.surface,
+                  foregroundColor: _HomeViewState._heroDark,
+                  side: const BorderSide(
+                    color: _HomeViewState._heroMid,
+                    width: 1.4,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                ),
+                icon: const Icon(Icons.code_rounded, size: 19),
+                label: Text(
+                  'Join code',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MandliTheme.headingStyle(
+                    fontSize: 15,
+                    color: _HomeViewState._heroDark,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
