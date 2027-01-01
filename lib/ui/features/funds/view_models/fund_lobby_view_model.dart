@@ -146,7 +146,11 @@ class FundLobbyViewModel extends ChangeNotifier {
     try {
       await action();
     } catch (e) {
-      _errorMessage = e.toString().replaceFirst('StateError: ', '');
+      final msg = e.toString();
+      final match = RegExp(r'message:\s*([^,\)]+)').firstMatch(msg);
+      _errorMessage = match != null
+          ? match.group(1)!.trim()
+          : msg.replaceFirst('StateError: ', '');
     } finally {
       _isBusy = false;
       notifyListeners();

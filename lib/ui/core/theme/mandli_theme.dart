@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mandli/ui/core/theme/mandli_colors.dart';
 
@@ -76,6 +77,16 @@ abstract final class MandliTheme {
         onSurface: MandliColors.ink,
       ),
       textTheme: baseTextTheme,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.dark,
+          statusBarBrightness: Brightness.light,
+        ),
+      ),
       dividerTheme: const DividerThemeData(
         color: MandliColors.divider,
         thickness: 1,

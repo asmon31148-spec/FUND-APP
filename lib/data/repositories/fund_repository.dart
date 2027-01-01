@@ -75,6 +75,7 @@ class SupabaseFundRepository implements FundRepository {
     final rows = await _client
         .from('funds')
         .select()
+        .neq('status', 'deleted')
         .order('created_at', ascending: false);
 
     return (rows as List<dynamic>)

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:mandli/data/repositories/auth_repository.dart';
 import 'package:mandli/data/repositories/fund_repository.dart';
 import 'package:mandli/data/repositories/ledger_repository.dart';
@@ -14,6 +15,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.dark,
+      statusBarBrightness: Brightness.light,
+    ),
+  );
 
   late final AuthRepository authRepository;
   late final FundRepository fundRepository;
@@ -125,6 +133,16 @@ class _MandliAppState extends State<MandliApp> {
       title: 'Orbit',
       debugShowCheckedModeBanner: false,
       theme: MandliTheme.light(),
+      builder: (context, child) {
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: const SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: Brightness.dark,
+            statusBarBrightness: Brightness.light,
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: ListenableBuilder(
         listenable: _authViewModel,
         builder: (context, _) {
