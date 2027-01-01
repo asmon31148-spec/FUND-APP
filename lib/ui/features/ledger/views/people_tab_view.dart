@@ -3,6 +3,7 @@ import 'package:mandli/domain/models/ledger.dart';
 import 'package:mandli/domain/models/protection.dart';
 import 'package:mandli/ui/core/theme/mandli_colors.dart';
 import 'package:mandli/ui/core/theme/mandli_theme.dart';
+import 'package:mandli/ui/core/utils/currency_format.dart';
 import 'package:mandli/ui/core/widgets/mandli_pill_button.dart';
 import 'package:mandli/ui/core/widgets/mandli_state_view.dart';
 import 'package:mandli/ui/features/ledger/view_models/fund_ledger_view_model.dart';
@@ -69,12 +70,41 @@ class PeopleTabView extends StatelessWidget {
                     payment.memberName,
                     style: MandliTheme.headingStyle(fontSize: 20),
                   ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Amount: ${formatRupeesFromPaise(viewModel.snapshot?.detail.fund.instalmentPaise ?? 0)} · '
+                    'Status: ${payment.status.name}',
+                    style: MandliTheme.bodyStyle(
+                      fontSize: 14,
+                      color: MandliColors.mutedText,
+                    ),
+                  ),
+                  if (payment.confirmedAt != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Approved: ${payment.confirmedAt!.toLocal().toString().substring(0, 16)}',
+                      style: MandliTheme.bodyStyle(
+                        fontSize: 13,
+                        color: MandliColors.jade,
+                      ),
+                    ),
+                  ],
                   if (payment.reference != null) ...[
                     const SizedBox(height: 4),
                     Text(
                       'Reference: ${payment.reference}',
                       style: MandliTheme.bodyStyle(
                         fontSize: 14,
+                        color: MandliColors.mutedText,
+                      ),
+                    ),
+                  ],
+                  if (!isCollecting && payment.status.isPaidOrCovered) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'This cycle is already drawn, so confirmed payments are locked.',
+                      style: MandliTheme.bodyStyle(
+                        fontSize: 13,
                         color: MandliColors.mutedText,
                       ),
                     ),
@@ -287,17 +317,10 @@ class PeopleTabView extends StatelessWidget {
         final p = item.payment;
         final (IconData icon, Color color, String label) = _rowStatus(item);
 
-        final isPrimaryHost =
-            snapshot.detail.currentMember?.role == FundRole.host;
-        final canManageThisRow = isPrimaryHost &&
-            viewModel.fundRepository != null &&
-            !p.isGuest &&
-            p.memberUserId != snapshot.detail.currentUserId;
-        final canTap = canManageThisRow ||
-            (isHost &&
-                (p.status == PaymentStatus.claimed ||
-                    p.status.isPaidOrCovered ||
-                    p.status == PaymentStatus.due));
+        final canTap = isHost ||
+            p.proofPath != null ||
+            p.reference != null ||
+            p.confirmedAt != null;
 
         return InkWell(
           onTap: canTap ? () => _openHostActionSheet(context, p) : null,

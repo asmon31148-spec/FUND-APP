@@ -20,9 +20,11 @@ class FundListViewModel extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
 
   Future<void> loadFunds() async {
-    _isLoading = true;
+    if (_funds.isEmpty) {
+      _isLoading = true;
+      notifyListeners();
+    }
     _errorMessage = null;
-    notifyListeners();
 
     try {
       _funds = await _fundRepository.listMyFunds();
