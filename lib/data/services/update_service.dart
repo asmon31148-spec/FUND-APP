@@ -17,7 +17,10 @@ class AppUpdateInfo {
 
 /// Checks GitHub Releases for a newer Orbit APK without leaving the app.
 abstract final class AppUpdateService {
-  static const String currentVersion = '1.0.0';
+  static const String currentVersion = String.fromEnvironment(
+    'APP_VERSION',
+    defaultValue: '1.0.0',
+  );
   static const String _latestReleaseApi =
       'https://api.github.com/repos/asmon31148-spec/FUND-APP/releases/latest';
   static const String fallbackReleaseUrl =
