@@ -299,6 +299,7 @@ class _HomeViewState extends State<HomeView> {
                             )
                           : Column(
                               children: [
+                                _FundsOverview(funds: funds),
                                 Expanded(
                                   child: RefreshIndicator(
                                     onRefresh: _fundListViewModel.loadFunds,
@@ -357,106 +358,123 @@ class _HomeViewState extends State<HomeView> {
   }
 }
 
+class _FundsOverview extends StatelessWidget {
+  const _FundsOverview({required this.funds});
+  final List<Fund> funds;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = funds.where((fund) => fund.status == FundStatus.active).length;
+    final drafts = funds.where((fund) => fund.status == FundStatus.draft).length;
+    final combinedPotPaise = funds.fold<int>(0, (sum, fund) => sum + fund.potPaise);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft, end: Alignment.bottomRight,
+            colors: [MandliColors.ink, MandliColors.plum],
+          ),
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('YOUR FUND OVERVIEW',
+            style: MandliTheme.bodyStyle(color: MandliColors.surface.withValues(alpha: 0.72), fontSize: 10, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 7),
+          Text(formatRupeesFromPaise(combinedPotPaise),
+            style: MandliTheme.headingStyle(color: MandliColors.surface, fontSize: 25)),
+          Text('Combined pot value',
+            style: MandliTheme.bodyStyle(color: MandliColors.surface.withValues(alpha: 0.76), fontSize: 12)),
+          const SizedBox(height: 15),
+          Row(children: [
+            _OverviewMetric(label: 'Active', value: '$active', color: const Color(0xFF9BE2C5)),
+            const SizedBox(width: 22),
+            _OverviewMetric(label: 'Drafts', value: '$drafts', color: const Color(0xFFFFD58A)),
+            const SizedBox(width: 22),
+            _OverviewMetric(label: 'Total funds', value: '\${funds.length}', color: MandliColors.surface),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+class _OverviewMetric extends StatelessWidget {
+  const _OverviewMetric({required this.label, required this.value, required this.color});
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(value, style: MandliTheme.headingStyle(color: color, fontSize: 18)),
+      Text(label, style: MandliTheme.bodyStyle(color: MandliColors.surface.withValues(alpha: 0.72), fontSize: 11)),
+    ]),
+  );
+}
+
 class _FundRow extends StatelessWidget {
   const _FundRow({required this.fund, required this.onTap});
-
   final Fund fund;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final (
-      Color accent,
-      IconData icon,
-      String statusText,
-    ) = switch (fund.status) {
-      FundStatus.active => (
-        MandliColors.jade,
-        Icons.donut_large_rounded,
-        'Active',
-      ),
-      FundStatus.completed => (
-        MandliColors.plum,
-        Icons.check_circle_rounded,
-        'Completed',
-      ),
-      FundStatus.draft => (
-        MandliColors.marigold,
-        Icons.schedule_rounded,
-        'Draft',
-      ),
+    final (Color accent, IconData icon, String statusText) = switch (fund.status) {
+      FundStatus.active => (MandliColors.jade, Icons.autorenew_rounded, 'Active'),
+      FundStatus.completed => (MandliColors.plum, Icons.check_circle_rounded, 'Completed'),
+      FundStatus.draft => (MandliColors.marigold, Icons.schedule_rounded, 'Draft'),
     };
+    final cycleLabel = fund.cycleFrequency == CycleFrequency.custom
+        ? 'Every \${fund.cycleIntervalDays ?? 30} days'
+        : fund.cycleFrequency.label;
 
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(14),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Material(
+        color: MandliColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18), onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: MandliColors.divider.withValues(alpha: 0.8)),
+            ),
+            child: Row(children: [
+              Container(
+                width: 48, height: 48,
+                decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(15)),
+                child: Icon(icon, size: 23, color: accent),
               ),
-              child: Icon(icon, size: 22, color: accent),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          fund.name,
-                          overflow: TextOverflow.ellipsis,
-                          style: MandliTheme.headingStyle(fontSize: 17),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          statusText,
-                          style: MandliTheme.bodyStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: accent == MandliColors.marigold
-                                ? MandliColors.amber
-                                : accent,
-                          ),
-                        ),
-                      ),
-                    ],
+              const SizedBox(width: 13),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: Text(fund.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: MandliTheme.headingStyle(fontSize: 16))),
+                  const SizedBox(width: 7),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+                    child: Text(statusText, style: MandliTheme.bodyStyle(fontSize: 11, fontWeight: FontWeight.w700,
+                      color: accent == MandliColors.marigold ? MandliColors.amber : accent)),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Pot ${formatRupeesFromPaise(fund.potPaise)} · '
-                    '${fund.totalCycles} ${fund.cycleFrequency.label.toLowerCase()} cycles',
-                    style: MandliTheme.bodyStyle(
-                      fontSize: 14,
-                      color: MandliColors.mutedText,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 6),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: MandliColors.mutedText,
-            ),
-          ],
+                ]),
+                const SizedBox(height: 7),
+                Text(formatRupeesFromPaise(fund.potPaise),
+                  style: MandliTheme.headingStyle(fontSize: 18, color: MandliColors.ink)),
+                const SizedBox(height: 2),
+                Text('\${fund.totalCycles} cycles  ·  $cycleLabel',
+                  style: MandliTheme.bodyStyle(fontSize: 12, color: MandliColors.mutedText)),
+              ])),
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right_rounded, color: MandliColors.mutedText),
+            ]),
+          ),
         ),
       ),
     );
