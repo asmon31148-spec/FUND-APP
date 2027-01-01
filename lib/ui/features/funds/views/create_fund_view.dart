@@ -147,8 +147,13 @@ class _CreateFundViewState extends State<CreateFundView> {
 
   @override
   Widget build(BuildContext context) {
-    final potPaise = _instalmentRupees * _totalShares * 100;
-    final daysPerCycle = _totalShares >= 2 && _totalDurationDays >= _totalShares
+    final durationMonths = _totalDurationDays >= 30
+        ? (_totalDurationDays / 30).round()
+        : 1;
+    final potPaise = _instalmentRupees * durationMonths * 100;
+    final totalPoolPaise =
+        _instalmentRupees * _totalShares * durationMonths * 100;
+    final daysPerDraw = _totalShares >= 2 && _totalDurationDays >= _totalShares
         ? (_totalDurationDays / _totalShares).round()
         : 0;
 
@@ -181,8 +186,8 @@ class _CreateFundViewState extends State<CreateFundView> {
                     keyboardType: TextInputType.number,
                     onChanged: (_) => setState(() {}),
                     decoration: const InputDecoration(
-                      labelText: 'Amount per cycle (₹)',
-                      hintText: '500',
+                      labelText: 'Monthly deposit per share (₹)',
+                      hintText: '100',
                       prefixText: '₹',
                     ),
                   ),
@@ -318,11 +323,13 @@ class _CreateFundViewState extends State<CreateFundView> {
                   ),
                   const SizedBox(height: 20),
                   Text(
-                    potPaise > 0 && daysPerCycle > 0
-                        ? 'Pot ${formatRupeesFromPaise(potPaise)} · $_totalShares draws · every $daysPerCycle days'
-                        : 'Enter amount, duration, and shares to see pot',
+                    potPaise > 0 && daysPerDraw > 0
+                        ? 'Total pool ${formatRupeesFromPaise(totalPoolPaise)} · '
+                              '${formatRupeesFromPaise(potPaise)} / winner\n'
+                              'Monthly deposits · $_totalShares draws (every $daysPerDraw days)'
+                        : 'Enter monthly deposit, duration, and shares to see pot',
                     style: MandliTheme.headingStyle(
-                      fontSize: 16,
+                      fontSize: 15,
                       color: MandliColors.jade,
                       tabularFigures: true,
                     ),

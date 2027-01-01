@@ -199,7 +199,7 @@ class RingTabView extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'of ${formatRupeesFromPaise(fund.potPaise)} in',
+                  'of ${formatRupeesFromPaise(fund.monthlyCollectionPaise)} in',
                   style: MandliTheme.bodyStyle(
                     fontSize: 14,
                     color: MandliColors.mutedText,

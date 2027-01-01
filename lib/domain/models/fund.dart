@@ -103,7 +103,23 @@ class Fund {
   final int? totalDurationDays;
   final DateTime? startedAt;
 
-  int get potPaise => instalmentPaise * totalShares;
+  int get durationMonths =>
+      effectiveDurationDays >= 30 ? (effectiveDurationDays / 30).round() : 1;
+
+  /// Each winner's payout pot: monthly deposit × total duration in months.
+  int get potPaise => instalmentPaise * durationMonths;
+
+  /// Total money collected across the entire fund duration.
+  int get totalPoolPaise => instalmentPaise * totalShares * durationMonths;
+
+  /// Total money collected each month across all shares.
+  int get monthlyCollectionPaise => instalmentPaise * totalShares;
+
+  /// Days between each draw across the fund duration.
+  int get drawIntervalDays => totalShares > 0
+      ? (effectiveDurationDays / totalShares).round().clamp(1, 3650)
+      : effectiveDurationDays;
+
   int get totalCycles => totalShares;
   bool get isLocked => status != FundStatus.draft;
 
