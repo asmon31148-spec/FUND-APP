@@ -191,6 +191,30 @@ class AuditEntry {
   final String? summary;
 }
 
+class FundEditRequest {
+  const FundEditRequest({
+    required this.id,
+    required this.fundId,
+    required this.requestedBy,
+    required this.proposedName,
+    required this.proposedInstalmentPaise,
+    required this.proposedDueDay,
+    required this.proposedTotalDurationDays,
+    required this.status,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String fundId;
+  final String requestedBy;
+  final String proposedName;
+  final int proposedInstalmentPaise;
+  final int proposedDueDay;
+  final int proposedTotalDurationDays;
+  final String status;
+  final DateTime createdAt;
+}
+
 class FundLedgerSnapshot {
   const FundLedgerSnapshot({
     required this.detail,
@@ -201,6 +225,7 @@ class FundLedgerSnapshot {
     this.activeDraw,
     this.activePayout,
     this.eligibleSharesCount = 0,
+    this.pendingEditRequest,
   });
 
   final FundDetail detail;
@@ -211,6 +236,7 @@ class FundLedgerSnapshot {
   final CycleDraw? activeDraw;
   final CyclePayout? activePayout;
   final int eligibleSharesCount;
+  final FundEditRequest? pendingEditRequest;
 
   int get confirmedCount =>
       payments.where((p) => p.status.isPaidOrCovered).length;

@@ -301,6 +301,52 @@ class FundLedgerViewModel extends ChangeNotifier {
     );
   }
 
+  Future<String?> requestActiveFundEdit({
+    required String name,
+    required int instalmentPaise,
+    required int dueDay,
+    required int totalDurationDays,
+  }) async {
+    _isBusy = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      final result = await _ledgerRepository.requestActiveFundEdit(
+        fundId: fundId,
+        name: name,
+        instalmentPaise: instalmentPaise,
+        dueDay: dueDay,
+        totalDurationDays: totalDurationDays,
+      );
+      reconnect();
+      return result;
+    } catch (e) {
+      final raw = e.toString();
+      final match = RegExp(r'message:\s*([^,\)]+)').firstMatch(raw);
+      _errorMessage = match != null
+          ? match.group(1)!.trim()
+          : raw.replaceFirst('StateError: ', '');
+      return null;
+    } finally {
+      _isBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> respondFundEditRequest(String requestId, bool approve) async {
+    final ok = await _runAction(
+      () => _ledgerRepository.respondFundEditRequest(
+        fundId: fundId,
+        requestId: requestId,
+        approve: approve,
+      ),
+    );
+    if (ok) {
+      reconnect();
+    }
+    return ok;
+  }
+
   Future<bool> coverWithDeposit(String paymentId) async {
     return _runAction(() async {
       await _protectionRepository.coverWithDeposit(

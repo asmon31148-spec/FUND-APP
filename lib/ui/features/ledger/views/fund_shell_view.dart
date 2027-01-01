@@ -1,7 +1,9 @@
 import 'package:mandli/domain/models/fund.dart';
+import 'package:mandli/domain/models/ledger.dart';
 import 'package:mandli/ui/core/theme/mandli_colors.dart';
 import 'package:mandli/ui/core/theme/mandli_theme.dart';
 import 'package:mandli/ui/core/utils/currency_format.dart';
+import 'package:mandli/ui/core/widgets/mandli_pill_button.dart';
 import 'package:mandli/ui/core/widgets/mandli_state_view.dart';
 import 'package:mandli/ui/features/ledger/view_models/fund_ledger_view_model.dart';
 import 'package:mandli/ui/features/ledger/views/draw_tab_view.dart';
@@ -61,35 +63,58 @@ class _FundShellViewState extends State<FundShellView>
           ListenableBuilder(
             listenable: widget.viewModel,
             builder: (context, _) {
+              final snap = widget.viewModel.snapshot;
+              final canHostEdit =
+                  snap != null &&
+                  snap.detail.fund.status == FundStatus.active &&
+                  snap.detail.currentMember?.role == FundRole.host;
               final isLive = widget.viewModel.isRealtimeLive;
-              return Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: isLive
-                            ? MandliColors.jade
-                            : MandliColors.mutedText,
-                        shape: BoxShape.circle,
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (canHostEdit)
+                    IconButton(
+                      tooltip: 'Edit active fund',
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        color: MandliColors.plum,
+                      ),
+                      onPressed: () => _openEditActiveFundSheet(
+                        context,
+                        widget.viewModel,
+                        snap,
                       ),
                     ),
-                    const SizedBox(width: 5),
-                    Text(
-                      isLive ? 'Live' : 'Reconnecting',
-                      style: MandliTheme.bodyStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: isLive
-                            ? MandliColors.jade
-                            : MandliColors.mutedText,
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: isLive
+                                ? MandliColors.jade
+                                : MandliColors.mutedText,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          isLive ? 'Live' : 'Reconnecting',
+                          style: MandliTheme.bodyStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: isLive
+                                ? MandliColors.jade
+                                : MandliColors.mutedText,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               );
             },
           ),
@@ -139,7 +164,16 @@ class _FundShellViewState extends State<FundShellView>
                           onReturnDeposit: vm.returnDeposit,
                         ),
                         3 => DrawTabView(viewModel: vm),
-                        _ => _RulesTabView(fund: snapshot.detail.fund),
+                        _ => _RulesTabView(
+                          fund: snapshot.detail.fund,
+                          canEdit:
+                              snapshot.detail.fund.status ==
+                                  FundStatus.active &&
+                              snapshot.detail.currentMember?.role ==
+                                  FundRole.host,
+                          onEditTap: () =>
+                              _openEditActiveFundSheet(context, vm, snapshot),
+                        ),
                       };
 
                 final showCycleBar =
@@ -155,6 +189,22 @@ class _FundShellViewState extends State<FundShellView>
                           vm.clearError();
                           vm.startWatching();
                         },
+                      ),
+                    if (snapshot.pendingEditRequest != null)
+                      _PendingEditBanner(
+                        request: snapshot.pendingEditRequest!,
+                        isCoHost:
+                            snapshot.detail.currentMember?.role ==
+                            FundRole.coHost,
+                        isBusy: vm.isBusy,
+                        onApprove: () => vm.respondFundEditRequest(
+                          snapshot.pendingEditRequest!.id,
+                          true,
+                        ),
+                        onReject: () => vm.respondFundEditRequest(
+                          snapshot.pendingEditRequest!.id,
+                          false,
+                        ),
                       ),
                     if (showCycleBar)
                       SizedBox(
@@ -231,9 +281,15 @@ class _FundShellViewState extends State<FundShellView>
 }
 
 class _RulesTabView extends StatelessWidget {
-  const _RulesTabView({required this.fund});
+  const _RulesTabView({
+    required this.fund,
+    this.canEdit = false,
+    this.onEditTap,
+  });
 
   final Fund fund;
+  final bool canEdit;
+  final VoidCallback? onEditTap;
 
   @override
   Widget build(BuildContext context) {
@@ -244,17 +300,28 @@ class _RulesTabView extends StatelessWidget {
           children: [
             const Icon(Icons.lock_rounded, size: 18, color: MandliColors.jade),
             const SizedBox(width: 6),
-            Text(
-              'Locked · ${formatRupeesFromPaise(fund.instalmentPaise)} × '
-              '${fund.totalShares} shares · Due day ${fund.dueDay}',
-              style: MandliTheme.bodyStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: MandliColors.jade,
+            Expanded(
+              child: Text(
+                '${formatRupeesFromPaise(fund.instalmentPaise)}/mo · '
+                '${fund.totalShares} shares · ${fund.effectiveDurationDays}d · Due day ${fund.dueDay}',
+                style: MandliTheme.bodyStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: MandliColors.jade,
+                ),
               ),
             ),
           ],
         ),
+        if (canEdit && onEditTap != null) ...[
+          const SizedBox(height: 14),
+          MandliPillButton(
+            label: 'Edit active fund',
+            icon: Icons.edit_outlined,
+            backgroundColor: MandliColors.plum,
+            onPressed: onEditTap,
+          ),
+        ],
         const SizedBox(height: 16),
         for (final rule in MandliCoreRules.items) ...[
           Text(rule.title, style: MandliTheme.headingStyle(fontSize: 16)),
@@ -271,4 +338,276 @@ class _RulesTabView extends StatelessWidget {
       ],
     );
   }
+}
+
+class _PendingEditBanner extends StatelessWidget {
+  const _PendingEditBanner({
+    required this.request,
+    required this.isCoHost,
+    required this.isBusy,
+    required this.onApprove,
+    required this.onReject,
+  });
+
+  final FundEditRequest request;
+  final bool isCoHost;
+  final bool isBusy;
+  final VoidCallback onApprove;
+  final VoidCallback onReject;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: MandliColors.marigold.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: MandliColors.marigold.withValues(alpha: 0.5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.pending_actions_rounded,
+                size: 18,
+                color: MandliColors.amber,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  isCoHost
+                      ? 'Co-host approval needed for fund edit'
+                      : 'Pending co-host approval',
+                  style: MandliTheme.headingStyle(
+                    fontSize: 14,
+                    color: MandliColors.ink,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${request.proposedName} · ${formatRupeesFromPaise(request.proposedInstalmentPaise)}/mo · '
+            '${request.proposedTotalDurationDays}d · Due day ${request.proposedDueDay}',
+            style: MandliTheme.bodyStyle(
+              fontSize: 13,
+              color: MandliColors.mutedText,
+            ),
+          ),
+          if (isCoHost) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    onPressed: isBusy ? null : onApprove,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: MandliColors.jade,
+                      foregroundColor: Colors.white,
+                    ),
+                    child: const Text('Approve'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: isBusy ? null : onReject,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: MandliColors.red,
+                      side: const BorderSide(color: MandliColors.red),
+                    ),
+                    child: const Text('Reject'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> _openEditActiveFundSheet(
+  BuildContext context,
+  FundLedgerViewModel vm,
+  FundLedgerSnapshot snapshot,
+) async {
+  final fund = snapshot.detail.fund;
+  final hasCoHost = snapshot.detail.approvedMembers.any(
+    (m) => m.role == FundRole.coHost && !m.isGuest,
+  );
+  final nameCtrl = TextEditingController(text: fund.name);
+  final amountCtrl = TextEditingController(
+    text: (fund.instalmentPaise ~/ 100).toString(),
+  );
+  final durationCtrl = TextEditingController(
+    text: fund.effectiveDurationDays.toString(),
+  );
+  final dueDayCtrl = TextEditingController(text: fund.dueDay.toString());
+  String? error;
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: MandliColors.cream,
+    builder: (sheetCtx) {
+      return StatefulBuilder(
+        builder: (sheetCtx, setSheetState) {
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                20,
+                16,
+                20 + MediaQuery.viewInsetsOf(sheetCtx).bottom,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Edit active fund',
+                      style: MandliTheme.headingStyle(fontSize: 20),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      hasCoHost
+                          ? 'This fund has a co-host. Changes will apply once your co-host approves.'
+                          : 'No co-host in this fund — changes will apply immediately.',
+                      style: MandliTheme.bodyStyle(
+                        fontSize: 13,
+                        color: hasCoHost
+                            ? MandliColors.amber
+                            : MandliColors.jade,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: nameCtrl,
+                      decoration: const InputDecoration(labelText: 'Fund name'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: amountCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Monthly deposit per share (₹)',
+                        prefixText: '₹',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: durationCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Total duration (days)',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: dueDayCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Due day (1-28)',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (error != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        error!,
+                        style: MandliTheme.bodyStyle(
+                          fontSize: 13,
+                          color: MandliColors.red,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 18),
+                    ListenableBuilder(
+                      listenable: vm,
+                      builder: (context, _) {
+                        return MandliPillButton(
+                          label: hasCoHost
+                              ? 'Send for co-host approval'
+                              : 'Save changes',
+                          backgroundColor: MandliColors.plum,
+                          isLoading: vm.isBusy,
+                          onPressed: () async {
+                            final name = nameCtrl.text.trim();
+                            final rupees = int.tryParse(amountCtrl.text.trim());
+                            final duration = int.tryParse(
+                              durationCtrl.text.trim(),
+                            );
+                            final dueDay = int.tryParse(dueDayCtrl.text.trim());
+                            if (name.isEmpty ||
+                                rupees == null ||
+                                rupees <= 0 ||
+                                duration == null ||
+                                duration < fund.totalShares ||
+                                dueDay == null ||
+                                dueDay < 1 ||
+                                dueDay > 28) {
+                              setSheetState(
+                                () => error =
+                                    'Enter valid name, amount (> ₹0), duration (>= ${fund.totalShares}d), and due day (1-28).',
+                              );
+                              return;
+                            }
+                            final result = await vm.requestActiveFundEdit(
+                              name: name,
+                              instalmentPaise: rupees * 100,
+                              dueDay: dueDay,
+                              totalDurationDays: duration,
+                            );
+                            if (!sheetCtx.mounted) return;
+                            if (result == null) {
+                              setSheetState(
+                                () => error =
+                                    vm.errorMessage ?? 'Could not save edit.',
+                              );
+                              return;
+                            }
+                            Navigator.of(sheetCtx).pop();
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    result == 'pending_co_host'
+                                        ? 'Edit sent to co-host for approval.'
+                                        : 'Fund updated.',
+                                  ),
+                                ),
+                              );
+                            }
+                          },
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
+
+  nameCtrl.dispose();
+  amountCtrl.dispose();
+  durationCtrl.dispose();
+  dueDayCtrl.dispose();
 }

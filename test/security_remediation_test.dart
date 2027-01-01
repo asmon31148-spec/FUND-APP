@@ -205,4 +205,92 @@ void main() {
       );
     },
   );
+
+  test('Active fund edit applies immediately without co-host and requires co-host approval when one exists', () async {
+    var activeUid = 'host-1';
+    var activeName = 'Host';
+    final fundRepo = LocalPreviewFundRepository(
+      currentUserIdProvider: () => activeUid,
+      currentUserNameProvider: () => activeName,
+    );
+    final ledgerRepo = LocalPreviewLedgerRepository(
+      fundRepository: fundRepo,
+      currentUserIdProvider: () => activeUid,
+    );
+
+    final created = await fundRepo.createFund(
+      name: 'Edit Active',
+      instalmentPaise: 10000,
+      totalShares: 2,
+      dueDay: 5,
+      hostShares: 1,
+      totalDurationDays: 90,
+    );
+
+    activeUid = 'member-1';
+    activeName = 'Member';
+    await fundRepo.joinWithCode(
+      inviteCode: created.inviteCode,
+      shareCount: 1,
+      acceptedRules: true,
+    );
+
+    activeUid = 'host-1';
+    final detailBefore = await fundRepo.getFundDetail(created.fundId);
+    final memberId = detailBefore.pendingMembers.first.id;
+    await fundRepo.approveMembership(created.fundId, memberId);
+    await fundRepo.startFund(created.fundId);
+
+    // 1. Without a co-host, edit applies immediately
+    final immediateResult = await ledgerRepo.requestActiveFundEdit(
+      fundId: created.fundId,
+      name: 'Edit Active v2',
+      instalmentPaise: 20000,
+      dueDay: 10,
+      totalDurationDays: 120,
+    );
+    expect(immediateResult, 'applied');
+    var snap = await ledgerRepo.getFundLedger(created.fundId);
+    expect(snap.detail.fund.name, 'Edit Active v2');
+    expect(snap.detail.fund.instalmentPaise, 20000);
+    expect(snap.pendingEditRequest, isNull);
+
+    // 2. Name member-1 as co-host -> edit now requires co-host approval
+    await fundRepo.setCoHost(created.fundId, memberId, true);
+    final pendingResult = await ledgerRepo.requestActiveFundEdit(
+      fundId: created.fundId,
+      name: 'Edit Active v3',
+      instalmentPaise: 30000,
+      dueDay: 15,
+      totalDurationDays: 180,
+    );
+    expect(pendingResult, 'pending_co_host');
+    snap = await ledgerRepo.getFundLedger(created.fundId);
+    expect(snap.detail.fund.name, 'Edit Active v2');
+    expect(snap.pendingEditRequest, isNotNull);
+
+    final reqId = snap.pendingEditRequest!.id;
+
+    // Host cannot approve their own edit request
+    await expectLater(
+      ledgerRepo.respondFundEditRequest(
+        fundId: created.fundId,
+        requestId: reqId,
+        approve: true,
+      ),
+      throwsStateError,
+    );
+
+    // Co-host approves -> changes apply
+    activeUid = 'member-1';
+    await ledgerRepo.respondFundEditRequest(
+      fundId: created.fundId,
+      requestId: reqId,
+      approve: true,
+    );
+    snap = await ledgerRepo.getFundLedger(created.fundId);
+    expect(snap.detail.fund.name, 'Edit Active v3');
+    expect(snap.detail.fund.instalmentPaise, 30000);
+    expect(snap.pendingEditRequest, isNull);
+  });
 }

@@ -82,6 +82,22 @@ class _OfflineLedgerRepository implements LedgerRepository {
     required String fundId,
     required String cycleId,
   }) => throw StateError('Offline');
+
+  @override
+  Future<String> requestActiveFundEdit({
+    required String fundId,
+    required String name,
+    required int instalmentPaise,
+    required int dueDay,
+    required int totalDurationDays,
+  }) => throw StateError('Offline');
+
+  @override
+  Future<void> respondFundEditRequest({
+    required String fundId,
+    required String requestId,
+    required bool approve,
+  }) => throw StateError('Offline');
 }
 
 void main() {

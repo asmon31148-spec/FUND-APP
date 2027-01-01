@@ -57,6 +57,20 @@ abstract interface class LedgerRepository {
     required String fundId,
     required String cycleId,
   });
+
+  Future<String> requestActiveFundEdit({
+    required String fundId,
+    required String name,
+    required int instalmentPaise,
+    required int dueDay,
+    required int totalDurationDays,
+  });
+
+  Future<void> respondFundEditRequest({
+    required String fundId,
+    required String requestId,
+    required bool approve,
+  });
 }
 
 class SupabaseLedgerRepository implements LedgerRepository {
@@ -87,6 +101,33 @@ class SupabaseLedgerRepository implements LedgerRepository {
     final detail = results[0] as FundDetail;
     final cycleRows = results[1] as List<dynamic>;
     final auditRows = results[2] as List<dynamic>;
+
+    FundEditRequest? pendingEditRequest;
+    try {
+      final reqRows = await _client
+          .from('fund_edit_requests')
+          .select()
+          .eq('fund_id', fundId)
+          .eq('status', 'pending')
+          .order('created_at', ascending: false)
+          .limit(1);
+      if (reqRows.isNotEmpty) {
+        final r = reqRows.first;
+        pendingEditRequest = FundEditRequest(
+          id: r['id'] as String,
+          fundId: r['fund_id'] as String,
+          requestedBy: r['requested_by'] as String,
+          proposedName: r['proposed_name'] as String,
+          proposedInstalmentPaise: (r['proposed_instalment_paise'] as num)
+              .toInt(),
+          proposedDueDay: (r['proposed_due_day'] as num).toInt(),
+          proposedTotalDurationDays: (r['proposed_total_duration_days'] as num)
+              .toInt(),
+          status: r['status'] as String,
+          createdAt: DateTime.parse(r['created_at'] as String),
+        );
+      }
+    } catch (_) {}
 
     final memberMap = {for (final m in detail.members) m.id: m};
     final userNameMap = {
@@ -258,6 +299,7 @@ class SupabaseLedgerRepository implements LedgerRepository {
       activeDraw: activeDraw,
       activePayout: activePayout,
       eligibleSharesCount: eligibleSharesCount,
+      pendingEditRequest: pendingEditRequest,
     );
   }
 
@@ -368,6 +410,17 @@ class SupabaseLedgerRepository implements LedgerRepository {
               event: PostgresChangeEvent.all,
               schema: 'public',
               table: 'shares',
+              filter: PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'fund_id',
+                value: fundId,
+              ),
+              callback: (_) => scheduleRefresh(),
+            )
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'fund_edit_requests',
               filter: PostgresChangeFilter(
                 type: PostgresChangeFilterType.eq,
                 column: 'fund_id',
@@ -560,6 +613,39 @@ class SupabaseLedgerRepository implements LedgerRepository {
       params: {'p_cycle_id': cycleId},
     );
   }
+
+  @override
+  Future<String> requestActiveFundEdit({
+    required String fundId,
+    required String name,
+    required int instalmentPaise,
+    required int dueDay,
+    required int totalDurationDays,
+  }) async {
+    final res = await _client.rpc<String>(
+      'request_active_fund_edit',
+      params: {
+        'p_fund_id': fundId,
+        'p_name': name.trim(),
+        'p_instalment_paise': instalmentPaise,
+        'p_due_day': dueDay,
+        'p_total_duration_days': totalDurationDays,
+      },
+    );
+    return res;
+  }
+
+  @override
+  Future<void> respondFundEditRequest({
+    required String fundId,
+    required String requestId,
+    required bool approve,
+  }) async {
+    await _client.rpc<void>(
+      'respond_fund_edit_request',
+      params: {'p_request_id': requestId, 'p_approve': approve},
+    );
+  }
 }
 
 /// In-memory real-time ledger repository for local preview and unit/widget tests.
@@ -578,6 +664,7 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
   final Map<String, Set<String>> _wonShareIds = {};
   final Map<String, Map<String, CycleDraw>> _draws = {};
   final Map<String, Map<String, CyclePayout>> _payouts = {};
+  final Map<String, FundEditRequest> _pendingEdits = {};
   final Map<String, StreamController<FundLedgerSnapshot>> _controllers = {};
   final Random _secureRandom = Random.secure();
   int _seq = 0;
@@ -688,6 +775,7 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
       activeDraw: activeDraw,
       activePayout: activePayout,
       eligibleSharesCount: detail.fund.totalShares - wonCount,
+      pendingEditRequest: _pendingEdits[fundId],
     );
   }
 
@@ -1261,6 +1349,82 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
             : 'covered by guarantor',
       ),
     );
+    await _notify(fundId);
+  }
+
+  @override
+  Future<String> requestActiveFundEdit({
+    required String fundId,
+    required String name,
+    required int instalmentPaise,
+    required int dueDay,
+    required int totalDurationDays,
+  }) async {
+    final detail = await _fundRepository.getFundDetail(fundId);
+    final caller = detail.currentMember;
+    if (caller == null || caller.role != FundRole.host) {
+      throw StateError('Only the fund host can edit an active fund.');
+    }
+    if (detail.fund.status != FundStatus.active) {
+      throw StateError('Only active funds can use active fund edit.');
+    }
+    final hasCoHost = detail.approvedMembers.any(
+      (m) => m.role == FundRole.coHost && !m.isGuest,
+    );
+    if (!hasCoHost) {
+      _fundRepository.applyActiveFundEdit(
+        fundId: fundId,
+        name: name.trim(),
+        instalmentPaise: instalmentPaise,
+        dueDay: dueDay,
+        totalDurationDays: totalDurationDays,
+      );
+      _pendingEdits.remove(fundId);
+      await _notify(fundId);
+      return 'applied';
+    }
+    _pendingEdits[fundId] = FundEditRequest(
+      id: _nextId('edit-req'),
+      fundId: fundId,
+      requestedBy: detail.currentUserId,
+      proposedName: name.trim(),
+      proposedInstalmentPaise: instalmentPaise,
+      proposedDueDay: dueDay,
+      proposedTotalDurationDays: totalDurationDays,
+      status: 'pending',
+      createdAt: DateTime.now(),
+    );
+    await _notify(fundId);
+    return 'pending_co_host';
+  }
+
+  @override
+  Future<void> respondFundEditRequest({
+    required String fundId,
+    required String requestId,
+    required bool approve,
+  }) async {
+    final detail = await _fundRepository.getFundDetail(fundId);
+    final caller = detail.currentMember;
+    final req = _pendingEdits[fundId];
+    if (req == null || req.id != requestId) {
+      throw StateError('Edit request not found.');
+    }
+    if (caller == null ||
+        caller.role != FundRole.coHost ||
+        caller.userId == req.requestedBy) {
+      throw StateError('Only an approved co-host can approve or reject.');
+    }
+    if (approve) {
+      _fundRepository.applyActiveFundEdit(
+        fundId: fundId,
+        name: req.proposedName,
+        instalmentPaise: req.proposedInstalmentPaise,
+        dueDay: req.proposedDueDay,
+        totalDurationDays: req.proposedTotalDurationDays,
+      );
+    }
+    _pendingEdits.remove(fundId);
     await _notify(fundId);
   }
 

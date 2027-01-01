@@ -931,4 +931,30 @@ class LocalPreviewFundRepository implements FundRepository {
       startedAt: fund.startedAt,
     );
   }
+
+  /// Applies an approved active-fund edit in local preview mode.
+  void applyActiveFundEdit({
+    required String fundId,
+    required String name,
+    required int instalmentPaise,
+    required int dueDay,
+    required int totalDurationDays,
+  }) {
+    final fund = _funds[fundId];
+    if (fund == null) throw StateError('Fund not found.');
+    _funds[fundId] = Fund(
+      id: fund.id,
+      name: name,
+      status: fund.status,
+      instalmentPaise: instalmentPaise,
+      totalShares: fund.totalShares,
+      dueDay: dueDay,
+      maxSharesPerMember: fund.maxSharesPerMember,
+      createdBy: fund.createdBy,
+      cycleFrequency: fund.cycleFrequency,
+      cycleIntervalDays: fund.cycleIntervalDays,
+      totalDurationDays: totalDurationDays,
+      startedAt: fund.startedAt,
+    );
+  }
 }
