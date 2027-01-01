@@ -84,9 +84,14 @@ jobs:
         run: |
           APK_PATH="build/app/outputs/flutter-apk/Orbit-v1.0.${{ github.run_number }}.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$APK_PATH"
-          CERT_SHA1=$(keytool -printcert -jarfile "$APK_PATH" | grep -m1 "SHA1:" | awk '{print $2}')
+          APKSIGNER=$(ls -1 "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$APKSIGNER" ]; then
+            CERT_SHA1=$("$APKSIGNER" verify --print-certs "$APK_PATH" | grep -m1 "SHA-1 digest:" | awk '{print $NF}' | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          else
+            CERT_SHA1=$(keytool -printcert -jarfile "$APK_PATH" | grep -m1 "SHA1:" | awk '{print $2}' | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          fi
           echo "Release APK SHA1: $CERT_SHA1"
-          if [ "$CERT_SHA1" != "22:E5:E8:51:3F:3E:46:43:23:34:5E:79:5A:BC:7B:49:20:B8:2D:93" ]; then
+          if [ "$CERT_SHA1" != "22e5e8513f3e464323345e795abc7b4920b82d93" ]; then
             echo "::error::APK is not signed with the expected release certificate."
             exit 1
           fi
