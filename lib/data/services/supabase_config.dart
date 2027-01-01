@@ -6,6 +6,9 @@ abstract final class SupabaseConfig {
     'SUPABASE_REDIRECT_URL',
     defaultValue: 'app.mandli://login-callback',
   );
+  static const String googleWebClientId = String.fromEnvironment(
+    'GOOGLE_WEB_CLIENT_ID',
+  );
 
   static bool get isConfigured => url.isNotEmpty && anonKey.isNotEmpty;
 }

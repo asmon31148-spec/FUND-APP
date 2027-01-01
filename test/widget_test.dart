@@ -46,10 +46,10 @@ void main() {
     // 4. Empty Home screen
     expect(find.text('My funds'), findsOneWidget);
     expect(find.text('No funds yet'), findsOneWidget);
-    expect(find.text('Riya'), findsOneWidget);
+    expect(find.byTooltip('Riya'), findsOneWidget);
 
     // 5. Open Account page from Home and edit profile name
-    await tester.tap(find.text('Riya'));
+    await tester.tap(find.byTooltip('Riya'));
     await tester.pumpAndSettle();
 
     expect(find.text('Account'), findsOneWidget);
@@ -59,6 +59,6 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    expect(find.text('Riya S.'), findsOneWidget);
+    expect(find.byTooltip('Riya S.'), findsOneWidget);
   });
 }

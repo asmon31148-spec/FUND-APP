@@ -161,55 +161,13 @@ class _HomeViewState extends State<HomeView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 8, 8),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 12, 10),
                       child: Row(
                         children: [
                           Expanded(
                             child: Text(
                               'My funds',
                               style: MandliTheme.headingStyle(fontSize: 26),
-                            ),
-                          ),
-                          InkWell(
-                            borderRadius: BorderRadius.circular(20),
-                            onTap: () {
-                              Navigator.of(context).push<void>(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => AccountView(
-                                    authViewModel: widget.authViewModel,
-                                  ),
-                                ),
-                              );
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.person_outline_rounded,
-                                    size: 18,
-                                    color: MandliColors.plum,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  ConstrainedBox(
-                                    constraints:
-                                        const BoxConstraints(maxWidth: 110),
-                                    child: Text(
-                                      name,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: MandliTheme.bodyStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
-                                        color: MandliColors.plum,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
                             ),
                           ),
                           IconButton(
@@ -228,6 +186,39 @@ class _HomeViewState extends State<HomeView> {
                                 ),
                               );
                             },
+                          ),
+                          const SizedBox(width: 4),
+                          Semantics(
+                            label: name,
+                            button: true,
+                            child: Tooltip(
+                              message: name,
+                              child: InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: () {
+                                  Navigator.of(context).push<void>(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => AccountView(
+                                        authViewModel: widget.authViewModel,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                child: CircleAvatar(
+                                  radius: 18,
+                                  backgroundColor: MandliColors.plum,
+                                  child: Text(
+                                    name.trim().isNotEmpty
+                                        ? name.trim()[0].toUpperCase()
+                                        : 'O',
+                                    style: MandliTheme.headingStyle(
+                                      fontSize: 15,
+                                      color: MandliColors.surface,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -370,11 +361,23 @@ class _FundRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isLocked = fund.isLocked;
-    final statusColor = isLocked ? MandliColors.jade : MandliColors.amber;
-    final statusIcon =
-        isLocked ? Icons.check_circle_rounded : Icons.schedule_rounded;
-    final statusText = isLocked ? 'Active' : 'Draft';
+    final (Color accent, IconData icon, String statusText) = switch (fund.status) {
+      FundStatus.active => (
+          MandliColors.jade,
+          Icons.donut_large_rounded,
+          'Active',
+        ),
+      FundStatus.completed => (
+          MandliColors.plum,
+          Icons.check_circle_rounded,
+          'Completed',
+        ),
+      FundStatus.draft => (
+          MandliColors.marigold,
+          Icons.schedule_rounded,
+          'Draft',
+        ),
+    };
 
     return InkWell(
       onTap: onTap,
@@ -382,20 +385,56 @@ class _FundRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
-            Icon(statusIcon, size: 22, color: statusColor),
-            const SizedBox(width: 12),
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(icon, size: 22, color: accent),
+            ),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    fund.name,
-                    style: MandliTheme.headingStyle(fontSize: 17),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          fund.name,
+                          overflow: TextOverflow.ellipsis,
+                          style: MandliTheme.headingStyle(fontSize: 17),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          statusText,
+                          style: MandliTheme.bodyStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: accent == MandliColors.marigold
+                                ? MandliColors.amber
+                                : accent,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   Text(
                     'Pot ${formatRupeesFromPaise(fund.potPaise)} · '
-                    '${fund.totalCycles} cycles · $statusText',
+                    '${fund.totalCycles} ${fund.cycleFrequency.label.toLowerCase()} cycles',
                     style: MandliTheme.bodyStyle(
                       fontSize: 14,
                       color: MandliColors.mutedText,
@@ -404,6 +443,7 @@ class _FundRow extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(width: 6),
             const Icon(
               Icons.chevron_right_rounded,
               color: MandliColors.mutedText,

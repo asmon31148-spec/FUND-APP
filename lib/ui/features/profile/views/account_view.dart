@@ -116,44 +116,40 @@ class _AccountViewState extends State<AccountView> {
                 return ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 28,
-                          backgroundColor: MandliColors.plum,
-                          child: Text(
-                            (user?.displayName.isNotEmpty ?? false)
-                                ? user!.displayName[0].toUpperCase()
-                                : 'O',
-                            style: MandliTheme.headingStyle(
-                              fontSize: 22,
-                              color: MandliColors.surface,
-                            ),
+                    const SizedBox(height: 8),
+                    Center(
+                      child: CircleAvatar(
+                        radius: 40,
+                        backgroundColor: MandliColors.plum,
+                        child: Text(
+                          (user?.displayName.isNotEmpty ?? false)
+                              ? user!.displayName[0].toUpperCase()
+                              : 'O',
+                          style: MandliTheme.headingStyle(
+                            fontSize: 30,
+                            color: MandliColors.surface,
                           ),
                         ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                user?.displayName ?? 'Friend',
-                                style: MandliTheme.headingStyle(fontSize: 18),
-                              ),
-                              if ((user?.email ?? '').isNotEmpty)
-                                Text(
-                                  user!.email,
-                                  style: MandliTheme.bodyStyle(
-                                    fontSize: 14,
-                                    color: MandliColors.mutedText,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 12),
+                    Text(
+                      user?.displayName ?? 'Friend',
+                      textAlign: TextAlign.center,
+                      style: MandliTheme.headingStyle(fontSize: 22),
+                    ),
+                    if ((user?.email ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        user!.email,
+                        textAlign: TextAlign.center,
+                        style: MandliTheme.bodyStyle(
+                          fontSize: 14,
+                          color: MandliColors.mutedText,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 28),
                     TextField(
                       controller: _nameController,
                       textCapitalization: TextCapitalization.words,

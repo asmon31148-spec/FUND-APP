@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:mandli/data/services/supabase_config.dart';
 import 'package:mandli/domain/models/user_profile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -57,6 +58,25 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Future<void> signInWithGoogle() async {
+    if (!kIsWeb && SupabaseConfig.googleWebClientId.isNotEmpty) {
+      try {
+        await GoogleSignIn.instance.initialize(
+          serverClientId: SupabaseConfig.googleWebClientId,
+        );
+        final account = await GoogleSignIn.instance.authenticate();
+        final idToken = account.authentication.idToken;
+        if (idToken != null) {
+          await _client.auth.signInWithIdToken(
+            provider: OAuthProvider.google,
+            idToken: idToken,
+          );
+          return;
+        }
+      } catch (_) {
+        // Fall back to OAuth if native SHA-1 / client ID is not yet linked.
+      }
+    }
+
     await _client.auth.signInWithOAuth(
       OAuthProvider.google,
       redirectTo: kIsWeb ? null : SupabaseConfig.redirectUrl,
