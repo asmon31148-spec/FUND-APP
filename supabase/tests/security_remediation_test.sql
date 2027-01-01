@@ -337,10 +337,16 @@ begin
   if v_rows <> 0 then
     raise exception 'FAIL(4e-upd): Member updated storage object';
   end if;
-  delete from storage.objects where bucket_id = 'payment-proofs' and name = v_member_obj;
-  get diagnostics v_rows = row_count;
-  if v_rows <> 0 then
-    raise exception 'FAIL(4e-del): Member deleted storage object';
+  v_blocked := false;
+  v_rows := 0;
+  begin
+    delete from storage.objects where bucket_id = 'payment-proofs' and name = v_member_obj;
+    get diagnostics v_rows = row_count;
+  exception when insufficient_privilege then
+    v_blocked := true;
+  end;
+  if not v_blocked and v_rows <> 0 then
+    raise exception 'FAIL(4e-del): Member deleted storage object (rows=%)', v_rows;
   end if;
 
   -- 4f. Another member in the same fund CANNOT SELECT Member's proof
