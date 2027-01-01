@@ -139,6 +139,13 @@ class FundLobbyViewModel extends ChangeNotifier {
     return deleted;
   }
 
+  Future<void> removeMember(String membershipId) async {
+    await _runBusy(() async {
+      await _fundRepository.removeDraftMember(fundId, membershipId);
+      _detail = await _fundRepository.getFundDetail(fundId);
+    });
+  }
+
   Future<void> _runBusy(Future<void> Function() action) async {
     _isBusy = true;
     _errorMessage = null;

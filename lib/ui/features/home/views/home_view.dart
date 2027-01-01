@@ -9,6 +9,7 @@ import 'package:mandli/ui/core/utils/currency_format.dart';
 import 'package:mandli/ui/core/widgets/mandli_pill_button.dart';
 import 'package:mandli/ui/core/widgets/mandli_ring.dart';
 import 'package:mandli/ui/core/widgets/mandli_state_view.dart';
+import 'package:mandli/ui/core/widgets/update_dialog.dart';
 import 'package:mandli/ui/features/alerts/views/alerts_view.dart';
 import 'package:mandli/ui/features/auth/view_models/auth_view_model.dart';
 import 'package:mandli/ui/features/funds/view_models/fund_list_view_model.dart';
@@ -54,32 +55,7 @@ class _HomeViewState extends State<HomeView> {
   Future<void> _checkUpdateSilently() async {
     final update = await AppUpdateService.checkForUpdate();
     if (update == null || !mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          'Update available (v${update.latestVersion})',
-          style: MandliTheme.headingStyle(fontSize: 19),
-        ),
-        content: Text(
-          update.notes,
-          style: MandliTheme.bodyStyle(fontSize: 14),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Later'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              Navigator.of(dialogContext).pop();
-              await AppUpdateService.openDownload(update.downloadUrl);
-            },
-            child: const Text('Download APK'),
-          ),
-        ],
-      ),
-    );
+    await showOrbitUpdateDialog(context, update);
   }
 
   @override

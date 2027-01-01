@@ -446,6 +446,11 @@ class _FundLobbyViewState extends State<FundLobbyView> {
                           for (final mem in detail.approvedMembers) ...[
                             _MemberRow(
                               member: mem,
+                              onRemove: (isHost &&
+                                      !fund.isLocked &&
+                                      mem.role != FundRole.host)
+                                  ? () => vm.removeMember(mem.id)
+                                  : null,
                               onManageRole: (detail.currentMember?.role ==
                                           FundRole.host &&
                                       !mem.isGuest &&
@@ -455,6 +460,25 @@ class _FundLobbyViewState extends State<FundLobbyView> {
                             ),
                             const Divider(),
                           ],
+                          if (currentMem?.status == MembershipStatus.pending)
+                            Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: MandliColors.marigold
+                                      .withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  'Request sent! Waiting for the host to approve your seat.',
+                                  style: MandliTheme.bodyStyle(
+                                    fontSize: 14,
+                                    color: MandliColors.ink,
+                                  ),
+                                ),
+                              ),
+                            ),
                           Padding(
                             padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
                             child: Row(
@@ -642,6 +666,7 @@ class _MemberRow extends StatelessWidget {
     this.onApprove,
     this.onReject,
     this.onManageRole,
+    this.onRemove,
   });
 
   final FundMember member;
@@ -649,6 +674,7 @@ class _MemberRow extends StatelessWidget {
   final VoidCallback? onApprove;
   final VoidCallback? onReject;
   final VoidCallback? onManageRole;
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -714,6 +740,16 @@ class _MemberRow extends StatelessWidget {
                 ],
               ),
             ),
+            if (onRemove != null)
+              IconButton(
+                tooltip: 'Remove',
+                icon: const Icon(
+                  Icons.person_remove_outlined,
+                  size: 20,
+                  color: MandliColors.red,
+                ),
+                onPressed: onRemove,
+              ),
             if (onManageRole != null)
               const Icon(
                 Icons.chevron_right_rounded,

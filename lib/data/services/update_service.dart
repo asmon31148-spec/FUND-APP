@@ -1,6 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class AppUpdateInfo {
@@ -15,7 +19,7 @@ class AppUpdateInfo {
   final String notes;
 }
 
-/// Checks GitHub Releases for a newer Orbit APK without leaving the app.
+/// Checks GitHub Releases for a newer Orbit APK and downloads/installs in-app.
 abstract final class AppUpdateService {
   static const String currentVersion = String.fromEnvironment(
     'APP_VERSION',
@@ -24,7 +28,7 @@ abstract final class AppUpdateService {
   static const String _latestReleaseApi =
       'https://api.github.com/repos/asmon31148-spec/FUND-APP/releases/latest';
   static const String fallbackReleaseUrl =
-      'https://github.com/asmon31148-spec/FUND-APP/releases/tag/latest';
+      'https://github.com/asmon31148-spec/FUND-APP/releases/latest';
 
   static Future<AppUpdateInfo?> checkForUpdate({http.Client? client}) async {
     final httpClient = client ?? http.Client();
@@ -68,6 +72,49 @@ abstract final class AppUpdateService {
       return null;
     } finally {
       if (client == null) httpClient.close();
+    }
+  }
+
+  /// Downloads the APK inside the app with live progress and launches Android installer.
+  static Future<void> downloadAndInstall(
+    String url, {
+    void Function(double progress)? onProgress,
+  }) async {
+    if (kIsWeb || !Platform.isAndroid || !url.endsWith('.apk')) {
+      await openDownload(url);
+      return;
+    }
+
+    final client = http.Client();
+    try {
+      final request = http.Request('GET', Uri.parse(url));
+      final streamed = await client.send(request);
+      if (streamed.statusCode != 200) {
+        throw StateError('Download failed (${streamed.statusCode}).');
+      }
+
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/orbit-update.apk');
+      final sink = file.openWrite();
+      final total = streamed.contentLength ?? 0;
+      var received = 0;
+
+      await for (final chunk in streamed.stream) {
+        sink.add(chunk);
+        received += chunk.length;
+        if (total > 0 && onProgress != null) {
+          onProgress((received / total).clamp(0.0, 1.0));
+        }
+      }
+      await sink.flush();
+      await sink.close();
+
+      await OpenFilex.open(
+        file.path,
+        type: 'application/vnd.android.package-archive',
+      );
+    } finally {
+      client.close();
     }
   }
 

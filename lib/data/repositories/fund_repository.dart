@@ -61,6 +61,7 @@ abstract interface class FundRepository {
   });
 
   Future<void> deleteDraftFund(String fundId);
+  Future<void> removeDraftMember(String fundId, String membershipId);
 }
 
 /// Supabase-backed implementation using Phase 3 SECURITY DEFINER RPCs.
@@ -349,6 +350,14 @@ class SupabaseFundRepository implements FundRepository {
     await _client.rpc<void>(
       'delete_draft_fund',
       params: {'p_fund_id': fundId},
+    );
+  }
+
+  @override
+  Future<void> removeDraftMember(String fundId, String membershipId) async {
+    await _client.rpc<void>(
+      'remove_draft_member',
+      params: {'p_membership_id': membershipId},
     );
   }
 
@@ -862,6 +871,20 @@ class LocalPreviewFundRepository implements FundRepository {
     _members.remove(fundId);
     _inviteCodes.remove(fundId);
     _inviteHashes.remove(fundId);
+  }
+
+  @override
+  Future<void> removeDraftMember(String fundId, String membershipId) async {
+    final detail = await getFundDetail(fundId);
+    if (!detail.isCurrentUserHost) {
+      throw StateError('Only host or co-host can remove members.');
+    }
+    if (detail.fund.isLocked) {
+      throw StateError('Cannot remove members after fund has started.');
+    }
+    _members[fundId]?.removeWhere(
+      (m) => m.id == membershipId && m.role != FundRole.host,
+    );
   }
 
   /// Helper for testing rule-lock enforcement in local mode.

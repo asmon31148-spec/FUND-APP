@@ -2,6 +2,7 @@ import 'package:mandli/data/services/update_service.dart';
 import 'package:mandli/ui/core/theme/mandli_colors.dart';
 import 'package:mandli/ui/core/theme/mandli_theme.dart';
 import 'package:mandli/ui/core/widgets/mandli_pill_button.dart';
+import 'package:mandli/ui/core/widgets/update_dialog.dart';
 import 'package:mandli/ui/features/auth/view_models/auth_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -59,32 +60,7 @@ class _AccountViewState extends State<AccountView> {
       return;
     }
 
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          'Update available (v${update.latestVersion})',
-          style: MandliTheme.headingStyle(fontSize: 19),
-        ),
-        content: Text(
-          update.notes,
-          style: MandliTheme.bodyStyle(fontSize: 14),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Later'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              Navigator.of(dialogContext).pop();
-              await AppUpdateService.openDownload(update.downloadUrl);
-            },
-            child: const Text('Download APK'),
-          ),
-        ],
-      ),
-    );
+    await showOrbitUpdateDialog(context, update);
   }
 
   Future<void> _confirmSignOut() async {
