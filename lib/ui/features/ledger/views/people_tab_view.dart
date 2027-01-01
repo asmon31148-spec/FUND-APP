@@ -40,10 +40,13 @@ class PeopleTabView extends StatelessWidget {
                 targetMember != null &&
                 !targetMember.isGuest &&
                 targetMember.role != FundRole.host;
+            final isCollecting =
+                viewModel.snapshot?.activeCycle?.status ==
+                    CycleStatus.collecting;
             final canConfirm = payment.status == PaymentStatus.claimed ||
                 (payment.isGuest && payment.status == PaymentStatus.due);
             final canReject = payment.status == PaymentStatus.claimed;
-            final canReverse = payment.status.isPaidOrCovered;
+            final canReverse = isCollecting && payment.status.isPaidOrCovered;
             final canCover = payment.status == PaymentStatus.due;
             final hasHeldDeposit = viewModel.deposits.any(
               (d) =>

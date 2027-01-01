@@ -166,12 +166,20 @@ class FundLedgerViewModel extends ChangeNotifier {
 
   Future<void> selectCycle(String cycleId) async {
     _selectedCycleId = cycleId;
+    _errorMessage = null;
     await _runAction(() async {
       _snapshot = await _ledgerRepository.getFundLedger(
         fundId,
         cycleId: cycleId,
       );
     });
+  }
+
+  void clearError() {
+    if (_errorMessage != null) {
+      _errorMessage = null;
+      notifyListeners();
+    }
   }
 
   Future<bool> setCoHost(String membershipId, bool isCoHost) async {
@@ -214,7 +222,11 @@ class FundLedgerViewModel extends ChangeNotifier {
       await action();
       return true;
     } catch (e) {
-      _errorMessage = e.toString().replaceFirst('StateError: ', '');
+      final raw = e.toString();
+      final match = RegExp(r'message:\s*([^,\)]+)').firstMatch(raw);
+      _errorMessage = match != null
+          ? match.group(1)!.trim()
+          : raw.replaceFirst('StateError: ', '');
       return false;
     } finally {
       _isBusy = false;

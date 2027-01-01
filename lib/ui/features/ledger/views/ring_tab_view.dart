@@ -227,14 +227,34 @@ class RingTabView extends StatelessWidget {
             ),
           ),
           const Divider(),
-          const SizedBox(height: 24),
-          if (claimable != null)
+          const SizedBox(height: 16),
+          if (claimable != null) ...[
             MandliPillButton(
               label: 'I have paid',
               backgroundColor: MandliColors.plum,
               isLoading: viewModel.isBusy,
               onPressed: () => _openClaimSheet(context, claimable!),
             ),
+            const SizedBox(height: 20),
+          ],
+          if (snapshot.payments.isNotEmpty) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Members this cycle',
+                style: MandliTheme.headingStyle(fontSize: 17),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Divider(),
+            for (final p in snapshot.payments) ...[
+              _RingMemberStatusRow(
+                payment: p,
+                dueDate: cycle?.dueDate ?? DateTime.now(),
+              ),
+              const Divider(),
+            ],
+          ],
         ],
       ),
     );
@@ -277,5 +297,70 @@ class RingTabView extends StatelessWidget {
       );
     }
     return (Icons.schedule_rounded, MandliColors.amber, 'Due');
+  }
+}
+
+class _RingMemberStatusRow extends StatelessWidget {
+  const _RingMemberStatusRow({
+    required this.payment,
+    required this.dueDate,
+  });
+
+  final SharePayment payment;
+  final DateTime dueDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final csp = CycleSharePayment(payment: payment, dueDate: dueDate);
+    final (IconData icon, Color color, String label) =
+        payment.status.isPaidOrCovered
+            ? (Icons.check_circle_rounded, MandliColors.jade, 'Paid')
+            : payment.status == PaymentStatus.claimed
+                ? (
+                    Icons.more_horiz_rounded,
+                    MandliColors.amber,
+                    'Check payment',
+                  )
+                : csp.isLate()
+                    ? (
+                        Icons.error_rounded,
+                        MandliColors.red,
+                        'Late ${csp.daysRelativeToDue()}d',
+                      )
+                    : (Icons.schedule_rounded, MandliColors.amber, 'Due');
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              payment.memberName,
+              style: MandliTheme.bodyStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Text(
+              label,
+              style: MandliTheme.bodyStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

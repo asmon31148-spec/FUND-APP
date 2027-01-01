@@ -71,20 +71,28 @@ class SupabaseLedgerRepository implements LedgerRepository {
     String fundId, {
     String? cycleId,
   }) async {
-    final detail = await _fundRepository.getFundDetail(fundId);
+    final results = await Future.wait<dynamic>([
+      _fundRepository.getFundDetail(fundId),
+      _client.from('cycles').select().eq('fund_id', fundId).order('number'),
+      _client
+          .from('audit_log')
+          .select()
+          .eq('fund_id', fundId)
+          .order('created_at', ascending: false)
+          .limit(50),
+    ]);
+
+    final detail = results[0] as FundDetail;
+    final cycleRows = results[1] as List<dynamic>;
+    final auditRows = results[2] as List<dynamic>;
+
     final memberMap = {for (final m in detail.members) m.id: m};
     final userNameMap = {
       for (final m in detail.members)
         if (m.userId != null) m.userId!: m.displayName,
     };
 
-    final cycleRows = await _client
-        .from('cycles')
-        .select()
-        .eq('fund_id', fundId)
-        .order('number');
-
-    final cycles = (cycleRows as List<dynamic>).map((raw) {
+    final cycles = cycleRows.map((raw) {
       final r = raw as Map<String, dynamic>;
       return FundCycle(
         id: r['id'] as String,
@@ -120,12 +128,34 @@ class SupabaseLedgerRepository implements LedgerRepository {
     var eligibleSharesCount = 0;
 
     if (activeCycle != null) {
-      final payRows = await _client
-          .from('payments')
-          .select('*, shares(membership_id)')
-          .eq('cycle_id', activeCycle.id);
+      final cycleData = await Future.wait<dynamic>([
+        _client
+            .from('payments')
+            .select('*, shares(membership_id)')
+            .eq('cycle_id', activeCycle.id),
+        _client
+            .from('shares')
+            .select('id')
+            .eq('fund_id', fundId)
+            .isFilter('won_cycle_id', null),
+        _client
+            .from('draws')
+            .select('*, shares(membership_id)')
+            .eq('cycle_id', activeCycle.id)
+            .limit(1),
+        _client
+            .from('payouts')
+            .select()
+            .eq('cycle_id', activeCycle.id)
+            .limit(1),
+      ]);
 
-      payments = (payRows as List<dynamic>).map((raw) {
+      final payRows = cycleData[0] as List<dynamic>;
+      final eligibleRows = cycleData[1] as List<dynamic>;
+      final drawRows = cycleData[2] as List<Map<String, dynamic>>;
+      final payoutRows = cycleData[3] as List<Map<String, dynamic>>;
+
+      payments = payRows.map((raw) {
         final r = raw as Map<String, dynamic>;
         final share = r['shares'] as Map<String, dynamic>?;
         final membershipId = (share?['membership_id'] as String?) ?? '';
@@ -150,18 +180,7 @@ class SupabaseLedgerRepository implements LedgerRepository {
         );
       }).toList(growable: false);
 
-      final eligibleRows = await _client
-          .from('shares')
-          .select('id')
-          .eq('fund_id', fundId)
-          .isFilter('won_cycle_id', null);
-      eligibleSharesCount = (eligibleRows as List<dynamic>).length;
-
-      final drawRows = await _client
-          .from('draws')
-          .select('*, shares(membership_id)')
-          .eq('cycle_id', activeCycle.id)
-          .limit(1);
+      eligibleSharesCount = eligibleRows.length;
 
       if (drawRows.isNotEmpty) {
         final d = drawRows.first;
@@ -184,12 +203,6 @@ class SupabaseLedgerRepository implements LedgerRepository {
         );
       }
 
-      final payoutRows = await _client
-          .from('payouts')
-          .select()
-          .eq('cycle_id', activeCycle.id)
-          .limit(1);
-
       if (payoutRows.isNotEmpty) {
         final p = payoutRows.first;
         activePayout = CyclePayout(
@@ -211,14 +224,7 @@ class SupabaseLedgerRepository implements LedgerRepository {
       }
     }
 
-    final auditRows = await _client
-        .from('audit_log')
-        .select()
-        .eq('fund_id', fundId)
-        .order('created_at', ascending: false)
-        .limit(50);
-
-    final auditEntries = (auditRows as List<dynamic>).map((raw) {
+    final auditEntries = auditRows.map((raw) {
       final r = raw as Map<String, dynamic>;
       final actorId = r['actor'] as String?;
       final afterState = r['after_state'] as Map<String, dynamic>?;

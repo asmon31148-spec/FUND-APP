@@ -64,19 +64,32 @@ class _FundShellViewState extends State<FundShellView> {
                   );
                 }
 
-                final tabBody = switch (_tabIndex) {
-                  0 => RingTabView(viewModel: vm),
-                  1 => PeopleTabView(viewModel: vm),
-                  2 => LedgerTabView(
-                      entries: snapshot.auditEntries,
-                      deposits: vm.deposits,
-                      canReturnDeposits: snapshot.detail.isCurrentUserHost &&
-                          snapshot.detail.fund.status == FundStatus.completed,
-                      onReturnDeposit: vm.returnDeposit,
-                    ),
-                  3 => DrawTabView(viewModel: vm),
-                  _ => _RulesTabView(fund: snapshot.detail.fund),
-                };
+                final isUpcomingCycle = snapshot.activeCycle != null &&
+                    snapshot.payments.isEmpty &&
+                    (_tabIndex == 0 || _tabIndex == 1 || _tabIndex == 3);
+
+                final tabBody = isUpcomingCycle
+                    ? MandliListStateView.empty(
+                        icon: Icons.schedule_rounded,
+                        title: 'Cycle ${snapshot.activeCycle!.number} not open yet',
+                        message:
+                            'This cycle opens automatically after the previous cycle payout is confirmed.',
+                      )
+                    : switch (_tabIndex) {
+                        0 => RingTabView(viewModel: vm),
+                        1 => PeopleTabView(viewModel: vm),
+                        2 => LedgerTabView(
+                            entries: snapshot.auditEntries,
+                            deposits: vm.deposits,
+                            canReturnDeposits:
+                                snapshot.detail.isCurrentUserHost &&
+                                    snapshot.detail.fund.status ==
+                                        FundStatus.completed,
+                            onReturnDeposit: vm.returnDeposit,
+                          ),
+                        3 => DrawTabView(viewModel: vm),
+                        _ => _RulesTabView(fund: snapshot.detail.fund),
+                      };
 
                 final showCycleBar =
                     (_tabIndex == 0 || _tabIndex == 1 || _tabIndex == 3) &&
@@ -87,7 +100,10 @@ class _FundShellViewState extends State<FundShellView> {
                     if (vm.errorMessage != null)
                       MandliOfflineBanner(
                         message: vm.errorMessage!,
-                        onRetry: vm.startWatching,
+                        onRetry: () {
+                          vm.clearError();
+                          vm.startWatching();
+                        },
                       ),
                     if (showCycleBar)
                       SizedBox(
