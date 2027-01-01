@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:mandli/domain/models/ledger.dart';
 import 'package:mandli/ui/core/theme/mandli_colors.dart';
 import 'package:mandli/ui/core/theme/mandli_theme.dart';
@@ -22,15 +23,27 @@ class DrawTabView extends StatefulWidget {
 class _DrawTabViewState extends State<DrawTabView>
     with SingleTickerProviderStateMixin {
   late final AnimationController _spinController;
+  late final Animation<double> _spinCurve;
   String? _lastAnimatedDrawId;
+  bool _hapticFired = false;
 
   @override
   void initState() {
     super.initState();
     _spinController = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 3),
+      duration: const Duration(milliseconds: 3400),
     );
+    _spinCurve = CurvedAnimation(
+      parent: _spinController,
+      curve: Curves.easeOutQuart,
+    );
+    _spinController.addListener(() {
+      if (!_hapticFired && _spinController.value >= 0.86) {
+        _hapticFired = true;
+        HapticFeedback.heavyImpact();
+      }
+    });
   }
 
   @override
@@ -42,8 +55,11 @@ class _DrawTabViewState extends State<DrawTabView>
   void _triggerSpinIfNew(CycleDraw? draw) {
     if (draw == null || draw.id == _lastAnimatedDrawId) return;
     _lastAnimatedDrawId = draw.id;
+    _hapticFired = false;
     if (!MediaQuery.disableAnimationsOf(context)) {
       _spinController.forward(from: 0);
+    } else {
+      _spinController.value = 1.0;
     }
   }
 
@@ -195,16 +211,49 @@ class _DrawTabViewState extends State<DrawTabView>
         .map((p) => p.memberName)
         .toSet()
         .toList();
+    final candidateNames = snapshot.payments
+        .map((p) => p.memberName)
+        .toSet()
+        .toList(growable: false);
+
+    // Count tickets per member for the probability breakdown card
+    final ticketCounts = <String, int>{};
+    for (final p in snapshot.payments) {
+      ticketCounts[p.memberName] = (ticketCounts[p.memberName] ?? 0) + 1;
+    }
+    final totalTickets = snapshot.payments.length;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       child: Column(
         children: [
-          const SizedBox(height: 12),
+          const SizedBox(height: 6),
+          const Icon(
+            Icons.arrow_drop_down_rounded,
+            size: 32,
+            color: MandliColors.plum,
+          ),
           AnimatedBuilder(
             animation: _spinController,
             builder: (context, child) {
-              final angle = _spinController.value * 4 * math.pi;
+              final angle = _spinCurve.value * 12 * math.pi;
+              final isSpinning =
+                  draw != null &&
+                  _spinController.isAnimating &&
+                  _spinController.value < 0.86;
+              final revealProgress = draw == null
+                  ? 0.0
+                  : ((_spinController.value - 0.86) / 0.14).clamp(0.0, 1.0);
+              final badgeScale = draw == null
+                  ? 1.0
+                  : isSpinning
+                  ? 0.94
+                  : 0.94 + 0.06 * Curves.elasticOut.transform(revealProgress);
+              final displayName = isSpinning && candidateNames.isNotEmpty
+                  ? candidateNames[(_spinController.value * 24).floor() %
+                        candidateNames.length]
+                  : (draw?.winnerName ?? '');
+
               return Stack(
                 alignment: Alignment.center,
                 children: [
@@ -219,23 +268,39 @@ class _DrawTabViewState extends State<DrawTabView>
                     ),
                   ),
                   if (draw != null)
-                    Container(
-                      width: 128,
-                      height: 128,
-                      decoration: const BoxDecoration(
-                        color: MandliColors.marigold,
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.all(12),
-                      child: Text(
-                        draw.winnerName,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: MandliTheme.headingStyle(
-                          fontSize: 22,
-                          color: MandliColors.surface,
+                    Transform.scale(
+                      scale: badgeScale,
+                      child: Container(
+                        width: 128,
+                        height: 128,
+                        decoration: BoxDecoration(
+                          color: isSpinning
+                              ? MandliColors.plum
+                              : MandliColors.marigold,
+                          shape: BoxShape.circle,
+                          boxShadow: isSpinning
+                              ? null
+                              : [
+                                  BoxShadow(
+                                    color: MandliColors.marigold.withValues(
+                                      alpha: 0.45,
+                                    ),
+                                    blurRadius: 18,
+                                    spreadRadius: 2,
+                                  ),
+                                ],
+                        ),
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          displayName,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: MandliTheme.headingStyle(
+                            fontSize: isSpinning ? 18 : 22,
+                            color: MandliColors.surface,
+                          ),
                         ),
                       ),
                     )
@@ -268,7 +333,70 @@ class _DrawTabViewState extends State<DrawTabView>
               );
             },
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
+          if (totalTickets > 0) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: MandliColors.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: MandliColors.divider),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.verified_user_outlined,
+                        size: 16,
+                        color: MandliColors.plum,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Draw odds · ${snapshot.eligibleSharesCount} eligible tickets',
+                          style: MandliTheme.bodyStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final entry in ticketCounts.entries)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: MandliColors.cream,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: MandliColors.divider),
+                          ),
+                          child: Text(
+                            '${entry.key}: ${entry.value} '
+                            '(${((entry.value * 100) / totalTickets).toStringAsFixed(0)}%)',
+                            style: MandliTheme.bodyStyle(
+                              fontSize: 12,
+                              color: MandliColors.ink,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+          ],
           if (draw == null) ...[
             Text(
               'Cycle ${cycle.number} draw',

@@ -156,6 +156,7 @@ class _FundShellViewState extends State<FundShellView>
                         1 => PeopleTabView(viewModel: vm),
                         2 => LedgerTabView(
                           entries: snapshot.auditEntries,
+                          fund: snapshot.detail.fund,
                           deposits: vm.deposits,
                           canReturnDeposits:
                               snapshot.detail.isCurrentUserHost &&
@@ -228,7 +229,31 @@ class _FundShellViewState extends State<FundShellView>
                           },
                         ),
                       ),
-                    Expanded(child: tabBody),
+                    Expanded(
+                      child: AnimatedSwitcher(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 200),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        transitionBuilder: (child, animation) => FadeTransition(
+                          opacity: animation,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0, 0.02),
+                              end: Offset.zero,
+                            ).animate(animation),
+                            child: child,
+                          ),
+                        ),
+                        child: KeyedSubtree(
+                          key: ValueKey(
+                            'tab-$_tabIndex-${snapshot.activeCycle?.id}',
+                          ),
+                          child: tabBody,
+                        ),
+                      ),
+                    ),
                   ],
                 );
               },
