@@ -7,6 +7,7 @@ import 'package:mandli/data/services/supabase_config.dart';
 import 'package:mandli/ui/core/theme/mandli_theme.dart';
 import 'package:mandli/ui/features/auth/view_models/auth_view_model.dart';
 import 'package:mandli/ui/features/auth/views/sign_in_view.dart';
+import 'package:mandli/ui/features/auth/views/splash_view.dart';
 import 'package:mandli/ui/features/home/views/home_view.dart';
 import 'package:mandli/ui/features/profile/views/profile_name_view.dart';
 import 'package:material_ui/material_ui.dart';
@@ -66,6 +67,7 @@ Future<void> main() async {
       ledgerRepository: ledgerRepository,
       protectionRepository: protectionRepository,
       isSupabaseConfigured: SupabaseConfig.isConfigured,
+      showSplash: true,
     ),
   );
 }
@@ -78,6 +80,7 @@ class MandliApp extends StatefulWidget {
     this.ledgerRepository,
     this.protectionRepository,
     required this.isSupabaseConfigured,
+    this.showSplash = false,
   });
 
   final AuthRepository authRepository;
@@ -85,6 +88,7 @@ class MandliApp extends StatefulWidget {
   final LedgerRepository? ledgerRepository;
   final ProtectionRepository? protectionRepository;
   final bool isSupabaseConfigured;
+  final bool showSplash;
 
   @override
   State<MandliApp> createState() => _MandliAppState();
@@ -95,10 +99,17 @@ class _MandliAppState extends State<MandliApp> {
   late final FundRepository _fundRepository;
   late final LedgerRepository _ledgerRepository;
   late final ProtectionRepository _protectionRepository;
+  late bool _showingSplash;
 
   @override
   void initState() {
     super.initState();
+    _showingSplash = widget.showSplash;
+    if (_showingSplash) {
+      Future<void>.delayed(const Duration(milliseconds: 900), () {
+        if (mounted) setState(() => _showingSplash = false);
+      });
+    }
     _authViewModel = AuthViewModel(
       authRepository: widget.authRepository,
       isSupabaseConfigured: widget.isSupabaseConfigured,
@@ -143,23 +154,25 @@ class _MandliAppState extends State<MandliApp> {
           child: child ?? const SizedBox.shrink(),
         );
       },
-      home: ListenableBuilder(
-        listenable: _authViewModel,
-        builder: (context, _) {
-          if (_authViewModel.user == null) {
-            return SignInView(viewModel: _authViewModel);
-          }
-          if (_authViewModel.needsProfileName) {
-            return ProfileNameView(viewModel: _authViewModel);
-          }
-          return HomeView(
-            authViewModel: _authViewModel,
-            fundRepository: _fundRepository,
-            ledgerRepository: _ledgerRepository,
-            protectionRepository: _protectionRepository,
-          );
-        },
-      ),
+      home: _showingSplash
+          ? const SplashView()
+          : ListenableBuilder(
+              listenable: _authViewModel,
+              builder: (context, _) {
+                if (_authViewModel.user == null) {
+                  return SignInView(viewModel: _authViewModel);
+                }
+                if (_authViewModel.needsProfileName) {
+                  return ProfileNameView(viewModel: _authViewModel);
+                }
+                return HomeView(
+                  authViewModel: _authViewModel,
+                  fundRepository: _fundRepository,
+                  ledgerRepository: _ledgerRepository,
+                  protectionRepository: _protectionRepository,
+                );
+              },
+            ),
     );
   }
 }

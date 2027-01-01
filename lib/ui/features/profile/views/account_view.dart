@@ -116,40 +116,71 @@ class _AccountViewState extends State<AccountView> {
                 return ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
                     Center(
-                      child: CircleAvatar(
-                        radius: 40,
-                        backgroundColor: MandliColors.plum,
-                        child: Text(
-                          (user?.displayName.isNotEmpty ?? false)
-                              ? user!.displayName[0].toUpperCase()
-                              : 'O',
-                          style: MandliTheme.headingStyle(
-                            fontSize: 30,
-                            color: MandliColors.surface,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: MandliColors.plum.withValues(alpha: 0.25),
+                            width: 3,
+                          ),
+                        ),
+                        child: CircleAvatar(
+                          radius: 42,
+                          backgroundColor: MandliColors.plum,
+                          child: Text(
+                            (user?.displayName.isNotEmpty ?? false)
+                                ? user!.displayName[0].toUpperCase()
+                                : 'O',
+                            style: MandliTheme.headingStyle(
+                              fontSize: 32,
+                              color: MandliColors.surface,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     Text(
                       user?.displayName ?? 'Friend',
                       textAlign: TextAlign.center,
-                      style: MandliTheme.headingStyle(fontSize: 22),
+                      style: MandliTheme.headingStyle(fontSize: 24),
                     ),
                     if ((user?.email ?? '').isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        user!.email,
-                        textAlign: TextAlign.center,
-                        style: MandliTheme.bodyStyle(
-                          fontSize: 14,
-                          color: MandliColors.mutedText,
+                      const SizedBox(height: 6),
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: MandliColors.plum.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            user!.email,
+                            style: MandliTheme.bodyStyle(
+                              fontSize: 13,
+                              color: MandliColors.plum,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
                         ),
                       ),
                     ],
                     const SizedBox(height: 28),
+                    Text(
+                      'Profile name',
+                      style: MandliTheme.bodyStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: MandliColors.mutedText,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     TextField(
                       controller: _nameController,
                       textCapitalization: TextCapitalization.words,
