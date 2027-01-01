@@ -16,6 +16,7 @@ abstract interface class FundRepository {
     required int totalShares,
     required int dueDay,
     required int hostShares,
+    int maxSharesPerMember = 2,
   });
 
   Future<String> resetInviteCode(String fundId);
@@ -163,6 +164,7 @@ class SupabaseFundRepository implements FundRepository {
     required int totalShares,
     required int dueDay,
     required int hostShares,
+    int maxSharesPerMember = 2,
   }) async {
     final code = InviteCodeService.generateCode();
     final hash = InviteCodeService.hashCodeValue(code);
@@ -176,6 +178,7 @@ class SupabaseFundRepository implements FundRepository {
         'p_due_day': dueDay,
         'p_invite_hash': hash,
         'p_host_shares': hostShares,
+        'p_max_shares_per_member': maxSharesPerMember,
       },
     );
 
@@ -411,15 +414,19 @@ class LocalPreviewFundRepository implements FundRepository {
     required int totalShares,
     required int dueDay,
     required int hostShares,
+    int maxSharesPerMember = 2,
   }) async {
     if (name.trim().isEmpty) throw ArgumentError('Fund name is required.');
     if (instalmentPaise <= 0) throw ArgumentError('Instalment must be > 0.');
     if (totalShares < 2) throw ArgumentError('At least 2 shares required.');
     if (dueDay < 1 || dueDay > 28) {
-      throw ArgumentError('Due day must be between 1 and 28.');
+      throw ArgumentError('Monthly payment day must be between 1 and 28.');
     }
-    if (hostShares < 1 || hostShares > 2 || hostShares > totalShares) {
-      throw ArgumentError('Host shares must be 1 or 2.');
+    if (maxSharesPerMember < 1 || maxSharesPerMember > totalShares) {
+      throw ArgumentError('Max shares per person must be 1 to $totalShares.');
+    }
+    if (hostShares < 1 || hostShares > maxSharesPerMember) {
+      throw ArgumentError('Host shares must be 1 to $maxSharesPerMember.');
     }
 
     final uid = _currentUserIdProvider();
@@ -434,7 +441,7 @@ class LocalPreviewFundRepository implements FundRepository {
       instalmentPaise: instalmentPaise,
       totalShares: totalShares,
       dueDay: dueDay,
-      maxSharesPerMember: 2,
+      maxSharesPerMember: maxSharesPerMember,
       createdBy: uid,
     );
     _inviteCodes[fundId] = code;

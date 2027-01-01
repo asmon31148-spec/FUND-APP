@@ -144,15 +144,18 @@ class _JoinFundViewState extends State<JoinFundView> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        SegmentedButton<int>(
-                          segments: const [
-                            ButtonSegment(value: 1, label: Text('1 share')),
-                            ButtonSegment(value: 2, label: Text('2 shares')),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            for (var s = 1; s <= 5; s++)
+                              ChoiceChip(
+                                label: Text(s == 1 ? '1 share' : '$s shares'),
+                                selected: _shareCount == s,
+                                onSelected: (_) {
+                                  setState(() => _shareCount = s);
+                                },
+                              ),
                           ],
-                          selected: {_shareCount},
-                          onSelectionChanged: (values) {
-                            setState(() => _shareCount = values.first);
-                          },
                         ),
                       ] else ...[
                         OutlinedButton.icon(

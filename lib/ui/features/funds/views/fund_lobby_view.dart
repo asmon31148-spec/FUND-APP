@@ -71,7 +71,8 @@ class _FundLobbyViewState extends State<FundLobbyView> {
   Future<void> _showAddGuestDialog(FundDetail detail) async {
     final nameController = TextEditingController();
     var shares = 1;
-    final maxAllowed = detail.remainingShares >= 2 ? 2 : 1;
+    final maxAllowed = detail.remainingShares
+        .clamp(1, detail.fund.maxSharesPerMember);
 
     await showDialog<void>(
       context: context,
@@ -105,15 +106,18 @@ class _FundLobbyViewState extends State<FundLobbyView> {
                   ),
                   const SizedBox(height: 12),
                   if (maxAllowed >= 2)
-                    SegmentedButton<int>(
-                      segments: const [
-                        ButtonSegment(value: 1, label: Text('1 share')),
-                        ButtonSegment(value: 2, label: Text('2 shares')),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (var s = 1; s <= maxAllowed; s++)
+                          ChoiceChip(
+                            label: Text(s == 1 ? '1 share' : '$s shares'),
+                            selected: shares == s,
+                            onSelected: (_) {
+                              setDialogState(() => shares = s);
+                            },
+                          ),
                       ],
-                      selected: {shares},
-                      onSelectionChanged: (v) {
-                        setDialogState(() => shares = v.first);
-                      },
                     ),
                 ],
               ),

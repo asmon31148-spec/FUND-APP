@@ -21,6 +21,7 @@ class _CreateFundViewState extends State<CreateFundView> {
   final _instalmentController = TextEditingController(text: '500');
   final _sharesController = TextEditingController(text: '10');
   final _dueDayController = TextEditingController(text: '5');
+  int _maxSharesPerMember = 2;
   int _hostShares = 1;
   String? _validationError;
 
@@ -53,11 +54,17 @@ class _CreateFundViewState extends State<CreateFundView> {
       return;
     }
     if (_dueDay < 1 || _dueDay > 28) {
-      setState(() => _validationError = 'Due day must be between 1 and 28.');
+      setState(
+        () => _validationError =
+            'Monthly payment day must be between 1 and 28.',
+      );
       return;
     }
-    if (_hostShares > _totalShares) {
-      setState(() => _validationError = 'Host shares exceed total shares.');
+    if (_hostShares > _maxSharesPerMember || _hostShares > _totalShares) {
+      setState(
+        () => _validationError =
+            'Your shares cannot exceed max shares per person or total shares.',
+      );
       return;
     }
 
@@ -116,6 +123,7 @@ class _CreateFundViewState extends State<CreateFundView> {
                           totalShares: _totalShares,
                           dueDay: _dueDay,
                           hostShares: _hostShares,
+                          maxSharesPerMember: _maxSharesPerMember,
                         );
                         if (!mounted || !sheetContext.mounted) return;
                         if (result != null) {
@@ -174,7 +182,7 @@ class _CreateFundViewState extends State<CreateFundView> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Duration (1 share = 1 month)',
+                    'Total shares / members (1 share = 1 month)',
                     style: MandliTheme.bodyStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -186,11 +194,17 @@ class _CreateFundViewState extends State<CreateFundView> {
                     children: [
                       for (final months in [4, 6, 10, 12])
                         ChoiceChip(
-                          label: Text('$months mo'),
+                          label: Text('$months'),
                           selected: _totalShares == months,
                           onSelected: (_) {
                             setState(() {
                               _sharesController.text = '$months';
+                              if (_maxSharesPerMember > months) {
+                                _maxSharesPerMember = months;
+                              }
+                              if (_hostShares > _maxSharesPerMember) {
+                                _hostShares = _maxSharesPerMember;
+                              }
                             });
                           },
                         ),
@@ -202,7 +216,7 @@ class _CreateFundViewState extends State<CreateFundView> {
                     keyboardType: TextInputType.number,
                     onChanged: (_) => setState(() {}),
                     decoration: const InputDecoration(
-                      labelText: 'Custom duration / total shares',
+                      labelText: 'Number of shares / members',
                       hintText: '10',
                     ),
                   ),
@@ -211,8 +225,37 @@ class _CreateFundViewState extends State<CreateFundView> {
                     controller: _dueDayController,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
-                      labelText: 'Due day (1 to 28)',
+                      labelText: 'Monthly money deposit date (1 to 28)',
+                      hintText: '5',
+                      helperText: 'Day of every month members pay into the pot',
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Max shares one person can hold',
+                    style: MandliTheme.bodyStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final limit in [1, 2, 3, 4, 5])
+                        ChoiceChip(
+                          label: Text('$limit'),
+                          selected: _maxSharesPerMember == limit,
+                          onSelected: (_) {
+                            setState(() {
+                              _maxSharesPerMember = limit;
+                              if (_hostShares > limit) {
+                                _hostShares = limit;
+                              }
+                            });
+                          },
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -223,15 +266,18 @@ class _CreateFundViewState extends State<CreateFundView> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  SegmentedButton<int>(
-                    segments: const [
-                      ButtonSegment(value: 1, label: Text('1 share')),
-                      ButtonSegment(value: 2, label: Text('2 shares')),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (var s = 1; s <= _maxSharesPerMember; s++)
+                        ChoiceChip(
+                          label: Text(s == 1 ? '1 share' : '$s shares'),
+                          selected: _hostShares == s,
+                          onSelected: (_) {
+                            setState(() => _hostShares = s);
+                          },
+                        ),
                     ],
-                    selected: {_hostShares},
-                    onSelectionChanged: (values) {
-                      setState(() => _hostShares = values.first);
-                    },
                   ),
                   const SizedBox(height: 20),
                   Text(

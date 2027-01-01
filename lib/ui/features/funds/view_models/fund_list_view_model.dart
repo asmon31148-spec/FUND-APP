@@ -40,6 +40,7 @@ class FundListViewModel extends ChangeNotifier {
     required int totalShares,
     required int dueDay,
     required int hostShares,
+    int maxSharesPerMember = 2,
   }) async {
     _isBusy = true;
     _errorMessage = null;
@@ -52,6 +53,7 @@ class FundListViewModel extends ChangeNotifier {
         totalShares: totalShares,
         dueDay: dueDay,
         hostShares: hostShares,
+        maxSharesPerMember: maxSharesPerMember,
       );
       await loadFunds();
       return result;
