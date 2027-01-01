@@ -367,6 +367,17 @@ class SupabaseLedgerRepository implements LedgerRepository {
             .onPostgresChanges(
               event: PostgresChangeEvent.all,
               schema: 'public',
+              table: 'shares',
+              filter: PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'fund_id',
+                value: fundId,
+              ),
+              callback: (_) => scheduleRefresh(),
+            )
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
               table: 'payouts',
               filter: PostgresChangeFilter(
                 type: PostgresChangeFilterType.eq,
@@ -375,7 +386,12 @@ class SupabaseLedgerRepository implements LedgerRepository {
               ),
               callback: (_) => scheduleRefresh(),
             )
-            .subscribe();
+            .subscribe((status, [error]) {
+              if (status == RealtimeSubscribeStatus.channelError ||
+                  status == RealtimeSubscribeStatus.timedOut) {
+                scheduleRefresh();
+              }
+            });
       },
       onCancel: () {
         debounce?.cancel();

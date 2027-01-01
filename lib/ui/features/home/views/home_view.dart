@@ -212,9 +212,7 @@ class _HomeViewState extends State<HomeView> {
                     ),
                   Expanded(
                     child: _fundListViewModel.isLoading
-                        ? const MandliListStateView.loading(
-                            message: 'Loading your funds...',
-                          )
+                        ? const MandliListSkeleton()
                         : _fundListViewModel.errorMessage != null &&
                               funds.isEmpty
                         ? MandliListStateView.error(

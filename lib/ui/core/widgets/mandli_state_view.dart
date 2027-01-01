@@ -127,3 +127,110 @@ class MandliOfflineBanner extends StatelessWidget {
     );
   }
 }
+
+/// Skeleton placeholder list shown while initial data loads (no blank spinner).
+class MandliListSkeleton extends StatefulWidget {
+  const MandliListSkeleton({super.key, this.itemCount = 3});
+
+  final int itemCount;
+
+  @override
+  State<MandliListSkeleton> createState() => _MandliListSkeletonState();
+}
+
+class _MandliListSkeletonState extends State<MandliListSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final alpha = reduceMotion ? 0.5 : (0.35 + 0.3 * _controller.value);
+        final boneColor = MandliColors.ringTrack.withValues(alpha: alpha);
+        return ListView.separated(
+          padding: const EdgeInsets.all(16),
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: widget.itemCount,
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
+          itemBuilder: (_, _) => Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: MandliColors.surface,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: MandliColors.divider),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: boneColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            height: 16,
+                            width: 150,
+                            decoration: BoxDecoration(
+                              color: boneColor,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Container(
+                            height: 12,
+                            width: 200,
+                            decoration: BoxDecoration(
+                              color: boneColor,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  height: 7,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: boneColor,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

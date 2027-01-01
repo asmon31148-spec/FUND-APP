@@ -20,13 +20,28 @@ class FundShellView extends StatefulWidget {
   State<FundShellView> createState() => _FundShellViewState();
 }
 
-class _FundShellViewState extends State<FundShellView> {
+class _FundShellViewState extends State<FundShellView>
+    with WidgetsBindingObserver {
   int _tabIndex = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     widget.viewModel.startWatching();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      widget.viewModel.reconnect();
+    }
   }
 
   @override
@@ -42,6 +57,43 @@ class _FundShellViewState extends State<FundShellView> {
             return Text(name, style: MandliTheme.headingStyle(fontSize: 22));
           },
         ),
+        actions: [
+          ListenableBuilder(
+            listenable: widget.viewModel,
+            builder: (context, _) {
+              final isLive = widget.viewModel.isRealtimeLive;
+              return Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: isLive
+                            ? MandliColors.jade
+                            : MandliColors.mutedText,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      isLive ? 'Live' : 'Reconnecting',
+                      style: MandliTheme.bodyStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: isLive
+                            ? MandliColors.jade
+                            : MandliColors.mutedText,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
       ),
       body: SafeArea(
         child: Center(
@@ -52,9 +104,7 @@ class _FundShellViewState extends State<FundShellView> {
               builder: (context, _) {
                 final vm = widget.viewModel;
                 if (vm.isLoading && vm.snapshot == null) {
-                  return const MandliListStateView.loading(
-                    message: 'Loading ledger...',
-                  );
+                  return const MandliListSkeleton();
                 }
                 final snapshot = vm.snapshot;
                 if (snapshot == null) {

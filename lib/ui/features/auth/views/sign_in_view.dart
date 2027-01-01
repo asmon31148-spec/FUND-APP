@@ -54,16 +54,33 @@ class _SignInViewState extends State<SignInView> {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       const SizedBox(height: 12),
-                      Text(
-                        'Orbit',
-                        style: MandliTheme.headingStyle(
-                          fontSize: 34,
-                          color: MandliColors.plum,
-                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.asset(
+                              'assets/icon/orbit_icon.png',
+                              width: 40,
+                              height: 40,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) =>
+                                  const SizedBox.shrink(),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Orbit',
+                            style: MandliTheme.headingStyle(
+                              fontSize: 34,
+                              color: MandliColors.plum,
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        "A friends' fund, kept in the open.",
+                        "Your friends' fund, kept in the open.",
                         textAlign: TextAlign.center,
                         style: MandliTheme.bodyStyle(
                           fontSize: 16,
@@ -131,24 +148,28 @@ class _SignInViewState extends State<SignInView> {
                       ],
                       if (!_showEmailForm) ...[
                         MandliPillButton(
+                          label: 'Continue with Google',
+                          loadingLabel: 'Signing in...',
+                          backgroundColor: MandliColors.surface,
+                          foregroundColor: MandliColors.ink,
+                          borderColor: MandliColors.divider,
+                          leadingWidget: const _GoogleBadge(),
+                          isLoading: vm.activeMethod == AuthMethodBusy.google,
+                          onPressed: vm.isBusy ? null : vm.signInWithGoogle,
+                        ),
+                        const SizedBox(height: 12),
+                        MandliPillButton(
                           label: 'Sign in with Email',
                           backgroundColor: MandliColors.plum,
                           foregroundColor: MandliColors.surface,
                           icon: Icons.mail_outline_rounded,
-                          isLoading: vm.isBusy,
-                          onPressed: () {
-                            vm.clearError();
-                            setState(() => _showEmailForm = true);
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        MandliPillButton(
-                          label: 'Continue with Google',
-                          backgroundColor: MandliColors.ink,
-                          foregroundColor: MandliColors.surface,
-                          icon: Icons.login_rounded,
-                          isLoading: vm.isBusy,
-                          onPressed: vm.signInWithGoogle,
+                          isLoading: false,
+                          onPressed: vm.isBusy
+                              ? null
+                              : () {
+                                  vm.clearError();
+                                  setState(() => _showEmailForm = true);
+                                },
                         ),
                       ] else ...[
                         SegmentedButton<bool>(
@@ -191,10 +212,13 @@ class _SignInViewState extends State<SignInView> {
                         const SizedBox(height: 16),
                         MandliPillButton(
                           label: _isSignUp ? 'Create account' : 'Sign in',
+                          loadingLabel: 'Signing in...',
                           backgroundColor: MandliColors.plum,
                           foregroundColor: MandliColors.surface,
-                          isLoading: vm.isBusy,
-                          onPressed: () => _submitEmailPassword(vm),
+                          isLoading: vm.activeMethod == AuthMethodBusy.email,
+                          onPressed: vm.isBusy
+                              ? null
+                              : () => _submitEmailPassword(vm),
                         ),
                         const SizedBox(height: 6),
                         TextButton(
@@ -256,6 +280,31 @@ class _StatusBanner extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _GoogleBadge extends StatelessWidget {
+  const _GoogleBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 22,
+      height: 22,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: MandliColors.cream,
+        shape: BoxShape.circle,
+        border: Border.all(color: MandliColors.divider),
+      ),
+      child: Text(
+        'G',
+        style: MandliTheme.headingStyle(
+          fontSize: 13,
+          color: const Color(0xFF4285F4),
+        ),
       ),
     );
   }

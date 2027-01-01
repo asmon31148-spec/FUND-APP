@@ -13,7 +13,16 @@ class FundLedgerViewModel extends ChangeNotifier {
     required this._protectionRepository,
     this.fundRepository,
     required this.fundId,
-  });
+  }) {
+    final cached =
+        _memoryCache['${identityHashCode(_ledgerRepository)}:$fundId'];
+    if (cached != null) {
+      _snapshot = cached;
+      _isLoading = false;
+    }
+  }
+
+  static final Map<String, FundLedgerSnapshot> _memoryCache = {};
 
   final LedgerRepository _ledgerRepository;
   final ProtectionRepository _protectionRepository;
@@ -21,6 +30,8 @@ class FundLedgerViewModel extends ChangeNotifier {
   final String fundId;
 
   StreamSubscription<FundLedgerSnapshot>? _subscription;
+  Timer? _fallbackTimer;
+  Timer? _disconnectGraceTimer;
 
   FundLedgerSnapshot? _snapshot;
   FundLedgerSnapshot? get snapshot => _snapshot;
@@ -38,12 +49,19 @@ class FundLedgerViewModel extends ChangeNotifier {
   bool _isBusy = false;
   bool get isBusy => _isBusy;
 
+  bool _isRealtimeLive = true;
+  bool get isRealtimeLive => _isRealtimeLive;
+
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
 
   void startWatching() {
     _subscription?.cancel();
-    _isLoading = true;
+    _fallbackTimer?.cancel();
+    _disconnectGraceTimer?.cancel();
+    if (_snapshot == null) {
+      _isLoading = true;
+    }
     _errorMessage = null;
     notifyListeners();
 
@@ -58,6 +76,8 @@ class FundLedgerViewModel extends ChangeNotifier {
                     cycleId: _selectedCycleId,
                   );
             _snapshot = resolved;
+            _memoryCache['${identityHashCode(_ledgerRepository)}:$fundId'] =
+                resolved;
             if (resolved.activeCycle != null) {
               _cycleCache[resolved.activeCycle!.id] = resolved;
             }
@@ -65,15 +85,109 @@ class FundLedgerViewModel extends ChangeNotifier {
               _deposits = await _protectionRepository.listDeposits(fundId);
             } catch (_) {}
             _isLoading = false;
+            _isRealtimeLive = true;
+            _fallbackTimer?.cancel();
+            _disconnectGraceTimer?.cancel();
             _errorMessage = null;
             notifyListeners();
           },
           onError: (_) {
             _isLoading = false;
+            _isRealtimeLive = false;
             _errorMessage = 'Could not load fund ledger.';
+            _scheduleFallbackPolling();
             notifyListeners();
           },
         );
+  }
+
+  /// Re-subscribes and refreshes immediately (e.g. when returning from background).
+  void reconnect() {
+    startWatching();
+  }
+
+  void _scheduleFallbackPolling() {
+    _disconnectGraceTimer?.cancel();
+    _disconnectGraceTimer = Timer(const Duration(seconds: 10), () {
+      _fallbackTimer?.cancel();
+      _fallbackTimer = Timer.periodic(const Duration(seconds: 15), (_) async {
+        try {
+          final fresh = await _ledgerRepository.getFundLedger(
+            fundId,
+            cycleId: _selectedCycleId,
+          );
+          _snapshot = fresh;
+          _memoryCache['${identityHashCode(_ledgerRepository)}:$fundId'] =
+              fresh;
+          _isRealtimeLive = true;
+          _errorMessage = null;
+          _fallbackTimer?.cancel();
+          notifyListeners();
+        } catch (_) {}
+      });
+    });
+  }
+
+  FundLedgerSnapshot? _withUpdatedPayment(
+    String paymentId, {
+    required PaymentStatus status,
+    String? reference,
+    String? rejectionReason,
+  }) {
+    final current = _snapshot;
+    if (current == null) return null;
+    final updatedPayments = current.payments
+        .map(
+          (p) => p.id == paymentId
+              ? SharePayment(
+                  id: p.id,
+                  fundId: p.fundId,
+                  cycleId: p.cycleId,
+                  shareId: p.shareId,
+                  membershipId: p.membershipId,
+                  memberName: p.memberName,
+                  memberUserId: p.memberUserId,
+                  isGuest: p.isGuest,
+                  status: status,
+                  source: p.source,
+                  reference: reference ?? p.reference,
+                  proofPath: p.proofPath,
+                  rejectionReason: rejectionReason,
+                  confirmedAt: status == PaymentStatus.confirmed
+                      ? DateTime.now()
+                      : p.confirmedAt,
+                )
+              : p,
+        )
+        .toList(growable: false);
+    return FundLedgerSnapshot(
+      detail: current.detail,
+      cycles: current.cycles,
+      activeCycle: current.activeCycle,
+      payments: updatedPayments,
+      auditEntries: current.auditEntries,
+      activeDraw: current.activeDraw,
+      activePayout: current.activePayout,
+      eligibleSharesCount: current.eligibleSharesCount,
+    );
+  }
+
+  Future<bool> _runOptimisticPaymentAction({
+    required FundLedgerSnapshot? optimisticSnapshot,
+    required Future<void> Function() action,
+  }) async {
+    final previous = _snapshot;
+    if (optimisticSnapshot != null) {
+      _snapshot = optimisticSnapshot;
+      notifyListeners();
+    }
+    final ok = await _runAction(action);
+    if (!ok && previous != null) {
+      // Roll back optimistic state if the server rejected the write.
+      _snapshot = previous;
+      notifyListeners();
+    }
+    return ok;
   }
 
   Future<bool> claimPayment({
@@ -83,8 +197,24 @@ class FundLedgerViewModel extends ChangeNotifier {
     Uint8List? proofBytes,
     String? proofExt,
   }) async {
-    return _runAction(
-      () => _ledgerRepository.claimPayment(
+    final current = _snapshot;
+    FundLedgerSnapshot? optimistic;
+    if (current != null) {
+      final target = current.payments.where(
+        (p) => p.cycleId == cycleId && p.shareId == shareId,
+      );
+      if (target.isNotEmpty) {
+        optimistic = _withUpdatedPayment(
+          target.first.id,
+          status: PaymentStatus.claimed,
+          reference: reference.trim().isEmpty ? 'screenshot' : reference.trim(),
+          rejectionReason: null,
+        );
+      }
+    }
+    return _runOptimisticPaymentAction(
+      optimisticSnapshot: optimistic,
+      action: () => _ledgerRepository.claimPayment(
         fundId: fundId,
         cycleId: cycleId,
         shareId: shareId,
@@ -99,8 +229,13 @@ class FundLedgerViewModel extends ChangeNotifier {
       _ledgerRepository.getProofSignedUrl(proofPath);
 
   Future<bool> confirmPayment(String paymentId) async {
-    return _runAction(
-      () => _ledgerRepository.confirmPayment(
+    return _runOptimisticPaymentAction(
+      optimisticSnapshot: _withUpdatedPayment(
+        paymentId,
+        status: PaymentStatus.confirmed,
+        rejectionReason: null,
+      ),
+      action: () => _ledgerRepository.confirmPayment(
         fundId: fundId,
         paymentId: paymentId,
       ),
@@ -108,8 +243,13 @@ class FundLedgerViewModel extends ChangeNotifier {
   }
 
   Future<bool> rejectPayment(String paymentId, String reason) async {
-    return _runAction(
-      () => _ledgerRepository.rejectPayment(
+    return _runOptimisticPaymentAction(
+      optimisticSnapshot: _withUpdatedPayment(
+        paymentId,
+        status: PaymentStatus.due,
+        rejectionReason: reason.trim(),
+      ),
+      action: () => _ledgerRepository.rejectPayment(
         fundId: fundId,
         paymentId: paymentId,
         reason: reason,
@@ -118,8 +258,13 @@ class FundLedgerViewModel extends ChangeNotifier {
   }
 
   Future<bool> reversePayment(String paymentId, String reason) async {
-    return _runAction(
-      () => _ledgerRepository.reversePayment(
+    return _runOptimisticPaymentAction(
+      optimisticSnapshot: _withUpdatedPayment(
+        paymentId,
+        status: PaymentStatus.reversed,
+        rejectionReason: reason.trim(),
+      ),
+      action: () => _ledgerRepository.reversePayment(
         fundId: fundId,
         paymentId: paymentId,
         reason: reason,
@@ -266,6 +411,8 @@ class FundLedgerViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _subscription?.cancel();
+    _fallbackTimer?.cancel();
+    _disconnectGraceTimer?.cancel();
     super.dispose();
   }
 }

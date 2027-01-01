@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:mandli/data/repositories/auth_repository.dart';
 import 'package:mandli/domain/models/user_profile.dart';
 
+enum AuthMethodBusy { none, google, email, profile }
+
 /// Manages authentication, profile name editing, and Phase 1 routing state.
 class AuthViewModel extends ChangeNotifier {
   AuthViewModel({
@@ -14,6 +16,7 @@ class AuthViewModel extends ChangeNotifier {
     _subscription = _authRepository.authStateChanges.listen((user) {
       _user = user;
       _isEditingName = false;
+      _activeMethod = AuthMethodBusy.none;
       notifyListeners();
     });
   }
@@ -25,8 +28,9 @@ class AuthViewModel extends ChangeNotifier {
   UserProfile? _user;
   UserProfile? get user => _user;
 
-  bool _isBusy = false;
-  bool get isBusy => _isBusy;
+  AuthMethodBusy _activeMethod = AuthMethodBusy.none;
+  AuthMethodBusy get activeMethod => _activeMethod;
+  bool get isBusy => _activeMethod != AuthMethodBusy.none;
 
   bool _magicLinkSent = false;
   bool get magicLinkSent => _magicLinkSent;
@@ -65,7 +69,7 @@ class AuthViewModel extends ChangeNotifier {
   }
 
   Future<void> signInWithGoogle() async {
-    await _runAction(() async {
+    await _runAction(AuthMethodBusy.google, () async {
       await _authRepository.signInWithGoogle();
     });
   }
@@ -78,7 +82,7 @@ class AuthViewModel extends ChangeNotifier {
       return;
     }
 
-    await _runAction(() async {
+    await _runAction(AuthMethodBusy.email, () async {
       await _authRepository.sendMagicLink(cleaned);
       if (isSupabaseConfigured) {
         _magicLinkSent = true;
@@ -98,7 +102,7 @@ class AuthViewModel extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    await _runAction(() async {
+    await _runAction(AuthMethodBusy.email, () async {
       await _authRepository.signInWithPassword(cleaned, password);
     });
   }
@@ -115,7 +119,7 @@ class AuthViewModel extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    await _runAction(() async {
+    await _runAction(AuthMethodBusy.email, () async {
       await _authRepository.signUpWithPassword(cleaned, password);
     });
   }
@@ -129,7 +133,7 @@ class AuthViewModel extends ChangeNotifier {
     }
 
     var saved = false;
-    await _runAction(() async {
+    await _runAction(AuthMethodBusy.profile, () async {
       _user = await _authRepository.updateDisplayName(cleaned);
       _isEditingName = false;
       saved = true;
@@ -138,24 +142,34 @@ class AuthViewModel extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
-    await _runAction(() async {
+    await _runAction(AuthMethodBusy.profile, () async {
       _magicLinkSent = false;
       _isEditingName = false;
       await _authRepository.signOut();
     });
   }
 
-  Future<void> _runAction(Future<void> Function() action) async {
-    _isBusy = true;
+  Future<void> _runAction(
+    AuthMethodBusy method,
+    Future<void> Function() action,
+  ) async {
+    _activeMethod = method;
     _errorMessage = null;
     notifyListeners();
 
     try {
       await action();
     } catch (e) {
-      _errorMessage = 'Something went wrong. Please try again.';
+      final msg = e.toString().toLowerCase();
+      if (msg.contains('cancel') || msg.contains('aborted')) {
+        _errorMessage = 'Google sign-in was cancelled.';
+      } else if (msg.contains('invalid login credentials')) {
+        _errorMessage = 'Wrong email or password.';
+      } else {
+        _errorMessage = 'Something went wrong. Please try again.';
+      }
     } finally {
-      _isBusy = false;
+      _activeMethod = AuthMethodBusy.none;
       notifyListeners();
     }
   }
