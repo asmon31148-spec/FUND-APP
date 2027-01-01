@@ -19,6 +19,7 @@ abstract interface class LedgerRepository {
     required String reference,
     Uint8List? proofBytes,
     String? proofExt,
+    String source = 'member',
   });
 
   Future<String?> getProofSignedUrl(String proofPath);
@@ -494,6 +495,7 @@ class SupabaseLedgerRepository implements LedgerRepository {
     required String reference,
     Uint8List? proofBytes,
     String? proofExt,
+    String source = 'member',
   }) async {
     String? proofPath;
     if (proofBytes != null && proofBytes.isNotEmpty) {
@@ -526,6 +528,7 @@ class SupabaseLedgerRepository implements LedgerRepository {
             ? 'screenshot'
             : reference.trim(),
         'p_proof_path': proofPath,
+        'p_source': source,
       },
     );
   }
@@ -808,6 +811,7 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
     required String reference,
     Uint8List? proofBytes,
     String? proofExt,
+    String source = 'member',
   }) async {
     if (reference.trim().isEmpty &&
         (proofBytes == null || proofBytes.isEmpty)) {

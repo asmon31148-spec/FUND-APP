@@ -10,6 +10,7 @@ import 'package:mandli/ui/features/ledger/views/draw_tab_view.dart';
 import 'package:mandli/ui/features/ledger/views/ledger_tab_view.dart';
 import 'package:mandli/ui/features/ledger/views/people_tab_view.dart';
 import 'package:mandli/ui/features/ledger/views/ring_tab_view.dart';
+import 'package:mandli/ui/features/ledger/views/upi_pay_bridge_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Section 03 5-tab active fund shell: Ring · People · Ledger · Draw · Rules.
@@ -172,8 +173,14 @@ class _FundShellViewState extends State<FundShellView>
                                   FundStatus.active &&
                               snapshot.detail.currentMember?.role ==
                                   FundRole.host,
+                          canConfigureUpi: snapshot.detail.isCurrentUserHost,
                           onEditTap: () =>
                               _openEditActiveFundSheet(context, vm, snapshot),
+                          onUpiSetupTap: () => showHostUpiSetupSheet(
+                            context: context,
+                            vm: vm,
+                            fund: snapshot.detail.fund,
+                          ),
                         ),
                       };
 
@@ -309,12 +316,16 @@ class _RulesTabView extends StatelessWidget {
   const _RulesTabView({
     required this.fund,
     this.canEdit = false,
+    this.canConfigureUpi = false,
     this.onEditTap,
+    this.onUpiSetupTap,
   });
 
   final Fund fund;
   final bool canEdit;
+  final bool canConfigureUpi;
   final VoidCallback? onEditTap;
+  final VoidCallback? onUpiSetupTap;
 
   @override
   Widget build(BuildContext context) {
@@ -345,6 +356,22 @@ class _RulesTabView extends StatelessWidget {
             icon: Icons.edit_outlined,
             backgroundColor: MandliColors.plum,
             onPressed: onEditTap,
+          ),
+        ],
+        if (canConfigureUpi && onUpiSetupTap != null) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: onUpiSetupTap,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(double.infinity, 48),
+              shape: const StadiumBorder(),
+            ),
+            icon: const Icon(Icons.qr_code_2_rounded),
+            label: Text(
+              fund.hasUpiBridge
+                  ? 'UPI Pay Bridge: ${fund.hostUpiId}'
+                  : 'UPI Pay Bridge (Optional) · Off',
+            ),
           ),
         ],
         const SizedBox(height: 16),

@@ -88,6 +88,9 @@ class Fund {
     this.cycleIntervalDays,
     this.totalDurationDays,
     this.startedAt,
+    this.hostUpiId,
+    this.hostPayeeName,
+    this.hostQrPath,
   });
 
   final String id;
@@ -102,6 +105,11 @@ class Fund {
   final int? cycleIntervalDays;
   final int? totalDurationDays;
   final DateTime? startedAt;
+  final String? hostUpiId;
+  final String? hostPayeeName;
+  final String? hostQrPath;
+
+  bool get hasUpiBridge => hostUpiId != null && hostUpiId!.trim().isNotEmpty;
 
   int get durationMonths =>
       effectiveDurationDays >= 30 ? (effectiveDurationDays / 30).round() : 1;
@@ -146,6 +154,35 @@ class Fund {
       startIstDate.day,
     );
     return base.add(Duration(days: clamped));
+  }
+}
+
+/// Pure helpers for building & validating UPI Pay Bridge deep links.
+abstract final class UpiPayBridgeHelper {
+  static final RegExp _upiRegex = RegExp(
+    r'^[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9]{2,}$',
+  );
+
+  static bool isValidUpiId(String value) => _upiRegex.hasMatch(value.trim());
+
+  static Uri buildUpiUri({
+    required String upiId,
+    required String payeeName,
+    required int amountPaise,
+    required String note,
+  }) {
+    final rupees = (amountPaise / 100).toStringAsFixed(2);
+    return Uri(
+      scheme: 'upi',
+      host: 'pay',
+      queryParameters: <String, String>{
+        'pa': upiId.trim(),
+        'pn': payeeName.trim(),
+        'am': rupees,
+        'cu': 'INR',
+        'tn': note.trim(),
+      },
+    );
   }
 }
 

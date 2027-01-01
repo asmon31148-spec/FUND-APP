@@ -8,6 +8,7 @@ import 'package:mandli/ui/core/utils/currency_format.dart';
 import 'package:mandli/ui/core/widgets/mandli_pill_button.dart';
 import 'package:mandli/ui/core/widgets/mandli_ring.dart';
 import 'package:mandli/ui/features/ledger/view_models/fund_ledger_view_model.dart';
+import 'package:mandli/ui/features/ledger/views/upi_pay_bridge_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Page 6 Ring screen: answers in one glance how much is in, what I owe, and when.
@@ -262,10 +263,29 @@ class RingTabView extends StatelessWidget {
           const SizedBox(height: 16),
           if (claimable != null) ...[
             MandliPillButton(
-              label: 'I have paid',
+              label: fund.hasUpiBridge ? 'Pay / I have paid' : 'I have paid',
               backgroundColor: MandliColors.plum,
               isLoading: viewModel.isBusy,
-              onPressed: () => _openClaimSheet(context, claimable!),
+              onPressed: () {
+                if (fund.hasUpiBridge && cycle != null) {
+                  showUpiPayBridgeSheet(
+                    context: context,
+                    vm: viewModel,
+                    snapshot: snapshot,
+                    payment: claimable!,
+                    myDueCount: myPayments
+                        .where(
+                          (p) =>
+                              p.status == PaymentStatus.due ||
+                              p.status == PaymentStatus.reversed,
+                        )
+                        .length,
+                    dueDate: cycle.dueDate,
+                  );
+                } else {
+                  _openClaimSheet(context, claimable!);
+                }
+              },
             ),
             const SizedBox(height: 20),
           ],

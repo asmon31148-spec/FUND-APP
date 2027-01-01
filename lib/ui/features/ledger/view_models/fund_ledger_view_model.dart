@@ -196,6 +196,7 @@ class FundLedgerViewModel extends ChangeNotifier {
     required String reference,
     Uint8List? proofBytes,
     String? proofExt,
+    String source = 'member',
   }) async {
     final current = _snapshot;
     FundLedgerSnapshot? optimistic;
@@ -221,8 +222,34 @@ class FundLedgerViewModel extends ChangeNotifier {
         reference: reference,
         proofBytes: proofBytes,
         proofExt: proofExt,
+        source: source,
       ),
     );
+  }
+
+  Future<bool> updateHostUpiDetails({
+    required String? upiId,
+    required String? payeeName,
+    Uint8List? qrBytes,
+    bool clearQr = false,
+  }) async {
+    final repo = fundRepository;
+    if (repo == null) return false;
+    final ok = await _runAction(
+      () => repo.updateHostUpiDetails(
+        fundId: fundId,
+        upiId: upiId,
+        payeeName: payeeName,
+        qrBytes: qrBytes,
+        clearQr: clearQr,
+      ),
+    );
+    if (ok) reconnect();
+    return ok;
+  }
+
+  Future<String?> getHostQrSignedUrl(String qrPath) async {
+    return fundRepository?.getHostQrSignedUrl(qrPath);
   }
 
   Future<String?> getProofSignedUrl(String proofPath) =>

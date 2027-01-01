@@ -33,6 +33,7 @@ class _OfflineLedgerRepository implements LedgerRepository {
     required String reference,
     Uint8List? proofBytes,
     String? proofExt,
+    String source = 'member',
   }) async {
     throw StateError('Offline: could not reach server.');
   }

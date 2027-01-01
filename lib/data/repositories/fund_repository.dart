@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:mandli/data/services/invite_code_service.dart';
 import 'package:mandli/domain/models/fund.dart';
@@ -63,6 +64,16 @@ abstract interface class FundRepository {
 
   Future<void> deleteDraftFund(String fundId);
   Future<void> removeDraftMember(String fundId, String membershipId);
+
+  Future<void> updateHostUpiDetails({
+    required String fundId,
+    required String? upiId,
+    required String? payeeName,
+    Uint8List? qrBytes,
+    bool clearQr = false,
+  });
+
+  Future<String?> getHostQrSignedUrl(String qrPath);
 }
 
 /// Supabase-backed implementation using Phase 3 SECURITY DEFINER RPCs.
@@ -385,7 +396,87 @@ class SupabaseFundRepository implements FundRepository {
       startedAt: row['started_at'] != null
           ? DateTime.parse(row['started_at'] as String)
           : null,
+      hostUpiId: row['host_upi_id'] as String?,
+      hostPayeeName: row['host_payee_name'] as String?,
+      hostQrPath: row['host_qr_path'] as String?,
     );
+  }
+
+  @override
+  Future<void> updateHostUpiDetails({
+    required String fundId,
+    required String? upiId,
+    required String? payeeName,
+    Uint8List? qrBytes,
+    bool clearQr = false,
+  }) async {
+    String? qrPath;
+    if (!clearQr) {
+      if (qrBytes != null && qrBytes.isNotEmpty) {
+        if (qrBytes.length > 5 * 1024 * 1024) {
+          throw ArgumentError('QR image must be 5 MB or smaller.');
+        }
+        final ext = _detectQrExt(qrBytes);
+        if (ext == null) {
+          throw ArgumentError('Upload a JPG, PNG, or WebP QR image.');
+        }
+        final ts = DateTime.now().millisecondsSinceEpoch;
+        qrPath = '$fundId/qr-$ts.$ext';
+        await _client.storage
+            .from('upi-qrs')
+            .uploadBinary(
+              qrPath,
+              qrBytes,
+              fileOptions: const FileOptions(upsert: false),
+            );
+      } else {
+        final detail = await getFundDetail(fundId);
+        qrPath = detail.fund.hostQrPath;
+      }
+    }
+
+    await _client.rpc<void>(
+      'update_host_upi_details',
+      params: {
+        'p_fund_id': fundId,
+        'p_upi_id': upiId?.trim(),
+        'p_payee_name': payeeName?.trim(),
+        'p_qr_path': upiId == null || upiId.trim().isEmpty ? null : qrPath,
+      },
+    );
+  }
+
+  @override
+  Future<String?> getHostQrSignedUrl(String qrPath) async {
+    return _client.storage.from('upi-qrs').createSignedUrl(qrPath, 300);
+  }
+
+  static String? _detectQrExt(Uint8List bytes) {
+    if (bytes.length >= 3 &&
+        bytes[0] == 0xFF &&
+        bytes[1] == 0xD8 &&
+        bytes[2] == 0xFF) {
+      return 'jpg';
+    }
+    if (bytes.length >= 8 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      return 'png';
+    }
+    if (bytes.length >= 12 &&
+        bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return 'webp';
+    }
+    return null;
   }
 }
 
@@ -955,6 +1046,58 @@ class LocalPreviewFundRepository implements FundRepository {
       cycleIntervalDays: fund.cycleIntervalDays,
       totalDurationDays: totalDurationDays,
       startedAt: fund.startedAt,
+      hostUpiId: fund.hostUpiId,
+      hostPayeeName: fund.hostPayeeName,
+      hostQrPath: fund.hostQrPath,
     );
   }
+
+  @override
+  Future<void> updateHostUpiDetails({
+    required String fundId,
+    required String? upiId,
+    required String? payeeName,
+    Uint8List? qrBytes,
+    bool clearQr = false,
+  }) async {
+    final detail = await getFundDetail(fundId);
+    if (!detail.isCurrentUserHost) {
+      throw StateError('Only host or co-host can update UPI payment details.');
+    }
+    final cleanUpi = upiId?.trim();
+    final cleanName = payeeName?.trim();
+    if (cleanUpi != null && cleanUpi.isNotEmpty) {
+      if (!UpiPayBridgeHelper.isValidUpiId(cleanUpi)) {
+        throw ArgumentError('Enter a valid UPI ID (for example, name@bank).');
+      }
+      if (cleanName == null || cleanName.isEmpty) {
+        throw ArgumentError('Payee display name is required.');
+      }
+    }
+    final fund = _funds[fundId]!;
+    _funds[fundId] = Fund(
+      id: fund.id,
+      name: fund.name,
+      status: fund.status,
+      instalmentPaise: fund.instalmentPaise,
+      totalShares: fund.totalShares,
+      dueDay: fund.dueDay,
+      maxSharesPerMember: fund.maxSharesPerMember,
+      createdBy: fund.createdBy,
+      cycleFrequency: fund.cycleFrequency,
+      cycleIntervalDays: fund.cycleIntervalDays,
+      totalDurationDays: fund.totalDurationDays,
+      startedAt: fund.startedAt,
+      hostUpiId: (cleanUpi == null || cleanUpi.isEmpty) ? null : cleanUpi,
+      hostPayeeName: (cleanUpi == null || cleanUpi.isEmpty) ? null : cleanName,
+      hostQrPath: clearQr || (cleanUpi == null || cleanUpi.isEmpty)
+          ? null
+          : (qrBytes != null && qrBytes.isNotEmpty
+                ? '$fundId/qr-${DateTime.now().millisecondsSinceEpoch}.png'
+                : fund.hostQrPath),
+    );
+  }
+
+  @override
+  Future<String?> getHostQrSignedUrl(String qrPath) async => null;
 }
