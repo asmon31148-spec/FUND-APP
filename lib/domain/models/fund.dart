@@ -131,6 +131,11 @@ class Fund {
       : effectiveDurationDays;
 
   int get totalCycles => totalShares;
+
+  /// Number of monthly deposit periods (at least durationMonths, or totalShares if more draws).
+  int get totalCollectionPeriods =>
+      durationMonths >= totalShares ? durationMonths : totalShares;
+
   bool get isLocked => status != FundStatus.draft;
 
   int get effectiveDurationDays {
@@ -145,10 +150,12 @@ class Fund {
     };
   }
 
-  /// Shared cycle due-date formula matching `start_fund()` in Postgres.
+  /// Shared monthly due-date formula matching `start_fund()` in Postgres.
   DateTime computeCycleDueDate(DateTime startIstDate, int cycleNumber) {
-    final daysOffset = ((cycleNumber * effectiveDurationDays) / totalShares)
-        .round();
+    final daysOffset = durationMonths > totalShares
+        ? cycleNumber * 30
+        : ((cycleNumber * effectiveDurationDays) / totalCollectionPeriods)
+              .round();
     final clamped = daysOffset < 1 ? 1 : daysOffset;
     final base = DateTime(
       startIstDate.year,

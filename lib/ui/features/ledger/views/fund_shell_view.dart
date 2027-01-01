@@ -166,8 +166,8 @@ class _FundShellViewState extends State<FundShellView>
                     ? MandliListStateView.empty(
                         icon: Icons.schedule_rounded,
                         title:
-                            'Cycle ${snapshot.activeCycle!.number} not open yet',
-                        message: 'This cycle opens automatically after the previous cycle payout is confirmed.',
+                            'Month ${snapshot.activeCycle!.number} not open yet',
+                        message: 'This month opens automatically after the previous draw payout is confirmed.',
                       )
                     : switch (_tabIndex) {
                         0 => RingTabView(viewModel: vm),
@@ -192,6 +192,9 @@ class _FundShellViewState extends State<FundShellView>
                               snapshot.detail.currentMember?.role ==
                                   FundRole.host,
                           canConfigureUpi: snapshot.detail.isCurrentUserHost,
+                          canDelete:
+                              snapshot.detail.currentMember?.role ==
+                              FundRole.host,
                           onEditTap: () =>
                               _openEditActiveFundSheet(context, vm, snapshot),
                           onUpiSetupTap: () => showHostUpiSetupSheet(
@@ -199,6 +202,19 @@ class _FundShellViewState extends State<FundShellView>
                             vm: vm,
                             fund: snapshot.detail.fund,
                           ),
+                          onDeleteTap: () async {
+                            final confirmed = await showTwoStepDeleteFundDialog(
+                              context,
+                              fundName: snapshot.detail.fund.name,
+                              isDraft: false,
+                            );
+                            if (confirmed && context.mounted) {
+                              final deleted = await vm.deleteFund();
+                              if (deleted && context.mounted) {
+                                Navigator.of(context).pop();
+                              }
+                            }
+                          },
                         ),
                       };
 
@@ -247,7 +263,7 @@ class _FundShellViewState extends State<FundShellView>
                             final c = snapshot.cycles[idx];
                             final selected = c.id == snapshot.activeCycle?.id;
                             return ChoiceChip(
-                              label: Text('Cycle ${c.number}'),
+                              label: Text('Month ${c.number}'),
                               selected: selected,
                               onSelected: (_) => vm.selectCycle(c.id),
                             );
@@ -335,15 +351,19 @@ class _RulesTabView extends StatelessWidget {
     required this.fund,
     this.canEdit = false,
     this.canConfigureUpi = false,
+    this.canDelete = false,
     this.onEditTap,
     this.onUpiSetupTap,
+    this.onDeleteTap,
   });
 
   final Fund fund;
   final bool canEdit;
   final bool canConfigureUpi;
+  final bool canDelete;
   final VoidCallback? onEditTap;
   final VoidCallback? onUpiSetupTap;
+  final VoidCallback? onDeleteTap;
 
   @override
   Widget build(BuildContext context) {
@@ -390,6 +410,20 @@ class _RulesTabView extends StatelessWidget {
                   ? 'UPI Pay Bridge: ${fund.hostUpiId}'
                   : 'UPI Pay Bridge (Optional) · Off',
             ),
+          ),
+        ],
+        if (canDelete && onDeleteTap != null) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: onDeleteTap,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(double.infinity, 48),
+              foregroundColor: MandliColors.red,
+              side: const BorderSide(color: MandliColors.red),
+              shape: const StadiumBorder(),
+            ),
+            icon: const Icon(Icons.delete_outline_rounded),
+            label: const Text('Delete fund (2-step)'),
           ),
         ],
         const SizedBox(height: 16),

@@ -63,6 +63,7 @@ abstract interface class FundRepository {
   });
 
   Future<void> deleteDraftFund(String fundId);
+  Future<void> deleteFund(String fundId);
   Future<void> removeDraftMember(String fundId, String membershipId);
 
   Future<void> updateHostUpiDetails({
@@ -368,6 +369,11 @@ class SupabaseFundRepository implements FundRepository {
   @override
   Future<void> deleteDraftFund(String fundId) async {
     await _client.rpc<void>('delete_draft_fund', params: {'p_fund_id': fundId});
+  }
+
+  @override
+  Future<void> deleteFund(String fundId) async {
+    await _client.rpc<void>('delete_fund', params: {'p_fund_id': fundId});
   }
 
   @override
@@ -975,6 +981,24 @@ class LocalPreviewFundRepository implements FundRepository {
     }
     if (detail.fund.isLocked) {
       throw StateError('Cannot delete a fund after it has started.');
+    }
+    _funds.remove(fundId);
+    _members.remove(fundId);
+    _inviteCodes.remove(fundId);
+    _inviteHashes.remove(fundId);
+  }
+
+  @override
+  Future<void> deleteFund(String fundId) async {
+    final detail = await getFundDetail(fundId);
+    if (detail.fund.status == FundStatus.draft) {
+      await deleteDraftFund(fundId);
+      return;
+    }
+    if (detail.currentMember?.role != FundRole.host) {
+      throw StateError(
+        'Only the fund host can delete an active or completed fund.',
+      );
     }
     _funds.remove(fundId);
     _members.remove(fundId);

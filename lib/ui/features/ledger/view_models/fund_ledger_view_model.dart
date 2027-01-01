@@ -252,6 +252,12 @@ class FundLedgerViewModel extends ChangeNotifier {
     return fundRepository?.getHostQrSignedUrl(qrPath);
   }
 
+  Future<bool> deleteFund() async {
+    final repo = fundRepository;
+    if (repo == null) return false;
+    return _runAction(() => repo.deleteFund(fundId));
+  }
+
   Future<String?> getProofSignedUrl(String proofPath) =>
       _ledgerRepository.getProofSignedUrl(proofPath);
 

@@ -94,6 +94,95 @@ class MandliListStateView extends StatelessWidget {
   }
 }
 
+/// 2-step mistouch-proof confirmation dialog for deleting a fund.
+/// Step 1: Warn and tap "Continue".
+/// Step 2: Type "DELETE" to unlock the red delete button.
+Future<bool> showTwoStepDeleteFundDialog(
+  BuildContext context, {
+  required String fundName,
+  required bool isDraft,
+}) async {
+  final step1 = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(
+        isDraft ? 'Delete draft fund?' : 'Delete "$fundName"?',
+        style: MandliTheme.headingStyle(fontSize: 20),
+      ),
+      content: Text(
+        isDraft
+            ? 'Step 1 of 2: This will remove the draft fund and invite code for everyone.'
+            : 'Step 1 of 2: This will hide "$fundName" from all members. Audit records stay preserved, and this cannot be undone.',
+        style: MandliTheme.bodyStyle(fontSize: 14),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: MandliColors.amber),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('Continue'),
+        ),
+      ],
+    ),
+  );
+  if (step1 != true || !context.mounted) return false;
+
+  final confirmController = TextEditingController();
+  final step2 = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialogState) {
+        final matches = confirmController.text.trim().toUpperCase() == 'DELETE';
+        return AlertDialog(
+          title: Text(
+            'Confirm deletion',
+            style: MandliTheme.headingStyle(
+              fontSize: 20,
+              color: MandliColors.red,
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Step 2 of 2: Type DELETE below to permanently delete "$fundName".',
+                style: MandliTheme.bodyStyle(fontSize: 14),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: confirmController,
+                textCapitalization: TextCapitalization.characters,
+                onChanged: (_) => setDialogState(() {}),
+                decoration: const InputDecoration(
+                  labelText: 'Type DELETE',
+                  hintText: 'DELETE',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: MandliColors.red),
+              onPressed: matches ? () => Navigator.of(ctx).pop(true) : null,
+              child: const Text('Delete fund'),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+  confirmController.dispose();
+  return step2 == true;
+}
+
 /// Offline / connection warning banner shown when a network request fails.
 class MandliOfflineBanner extends StatelessWidget {
   const MandliOfflineBanner({super.key, required this.message, this.onRetry});

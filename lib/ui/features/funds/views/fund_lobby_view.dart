@@ -230,31 +230,13 @@ class _FundLobbyViewState extends State<FundLobbyView> {
   }
 
   Future<void> _confirmDeleteFund() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          'Delete draft fund?',
-          style: MandliTheme.headingStyle(fontSize: 20),
-        ),
-        content: Text(
-          'This removes the draft fund and its invite code permanently.',
-          style: MandliTheme.bodyStyle(fontSize: 14),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: MandliColors.red),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final fundName = widget.viewModel.detail?.fund.name ?? 'this draft fund';
+    final confirmed = await showTwoStepDeleteFundDialog(
+      context,
+      fundName: fundName,
+      isDraft: true,
     );
-    if (confirmed == true && mounted) {
+    if (confirmed && mounted) {
       final deleted = await widget.viewModel.deleteDraftFund();
       if (deleted && mounted) {
         Navigator.of(context).pop(false);

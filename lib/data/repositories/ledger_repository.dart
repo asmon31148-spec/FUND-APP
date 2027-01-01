@@ -681,7 +681,7 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
       const Duration(hours: 5, minutes: 30),
     );
     final cycles = <FundCycle>[];
-    for (var i = 1; i <= detail.fund.totalCycles; i++) {
+    for (var i = 1; i <= detail.fund.totalCollectionPeriods; i++) {
       cycles.add(
         FundCycle(
           id: _nextId('cycle'),

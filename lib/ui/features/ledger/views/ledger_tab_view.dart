@@ -615,7 +615,7 @@ class _FundOverviewCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    'Cycle ${activeCycle.number}/${fund.totalCycles}',
+                    'Month ${activeCycle.number}/${fund.totalCollectionPeriods}',
                     style: MandliTheme.bodyStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
@@ -681,7 +681,7 @@ class _FundOverviewCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Cycle ${activeCycle.number} collected',
+                  'Month ${activeCycle.number} collected',
                   style: MandliTheme.bodyStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,

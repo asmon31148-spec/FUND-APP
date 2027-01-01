@@ -212,7 +212,7 @@ class RingTabView extends StatelessWidget {
           const SizedBox(height: 24),
           if (cycle != null)
             Text(
-              'Cycle ${cycle.number} · due ${_formatDate(cycle.dueDate)}',
+              'Month ${cycle.number} · due ${_formatDate(cycle.dueDate)}',
               style: MandliTheme.headingStyle(fontSize: 18),
             ),
           const SizedBox(height: 16),
