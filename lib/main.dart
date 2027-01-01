@@ -37,8 +37,9 @@ Future<void> main() async {
     authRepository = SupabaseAuthRepository();
     fundRepository = SupabaseFundRepository();
     ledgerRepository = SupabaseLedgerRepository(fundRepository: fundRepository);
-    protectionRepository =
-        SupabaseProtectionRepository(fundRepository: fundRepository);
+    protectionRepository = SupabaseProtectionRepository(
+      fundRepository: fundRepository,
+    );
   } else {
     final prefs = await SharedPreferences.getInstance();
     authRepository = LocalPreviewAuthRepository(prefs: prefs);
@@ -124,7 +125,8 @@ class _MandliAppState extends State<MandliApp> {
     );
     _fundRepository = widget.fundRepository ?? previewFundRepo;
     _ledgerRepository = widget.ledgerRepository ?? previewLedgerRepo;
-    _protectionRepository = widget.protectionRepository ??
+    _protectionRepository =
+        widget.protectionRepository ??
         LocalPreviewProtectionRepository(
           fundRepository: previewFundRepo,
           ledgerRepository: previewLedgerRepo,

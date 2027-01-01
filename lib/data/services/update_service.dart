@@ -50,14 +50,14 @@ abstract final class AppUpdateService {
         return null;
       }
 
-      var downloadUrl =
-          (data['html_url'] as String?) ?? fallbackReleaseUrl;
+      var downloadUrl = (data['html_url'] as String?) ?? fallbackReleaseUrl;
       final assets = (data['assets'] as List<dynamic>?) ?? const [];
       for (final raw in assets) {
         final asset = raw as Map<String, dynamic>;
         final name = (asset['name'] as String?) ?? '';
         if (name.endsWith('.apk')) {
-          downloadUrl = (asset['browser_download_url'] as String?) ?? downloadUrl;
+          downloadUrl =
+              (asset['browser_download_url'] as String?) ?? downloadUrl;
           break;
         }
       }
@@ -65,7 +65,8 @@ abstract final class AppUpdateService {
       return AppUpdateInfo(
         latestVersion: normalized,
         downloadUrl: downloadUrl,
-        notes: (data['body'] as String?)?.trim() ??
+        notes:
+            (data['body'] as String?)?.trim() ??
             'A newer version of Orbit is ready to install.',
       );
     } catch (_) {

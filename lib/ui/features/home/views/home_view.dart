@@ -47,8 +47,9 @@ class _HomeViewState extends State<HomeView> {
   @override
   void initState() {
     super.initState();
-    _fundListViewModel = FundListViewModel(fundRepository: widget.fundRepository)
-      ..loadFunds();
+    _fundListViewModel = FundListViewModel(
+      fundRepository: widget.fundRepository,
+    )..loadFunds();
     _checkUpdateSilently();
   }
 
@@ -65,11 +66,12 @@ class _HomeViewState extends State<HomeView> {
   }
 
   Future<void> _openCreateFund() async {
-    final result = await Navigator.of(context).push<({String fundId, String inviteCode})>(
-      MaterialPageRoute<({String fundId, String inviteCode})>(
-        builder: (_) => CreateFundView(viewModel: _fundListViewModel),
-      ),
-    );
+    final result = await Navigator.of(context)
+        .push<({String fundId, String inviteCode})>(
+          MaterialPageRoute<({String fundId, String inviteCode})>(
+            builder: (_) => CreateFundView(viewModel: _fundListViewModel),
+          ),
+        );
     if (result != null && mounted) {
       await _openFundLobby(result.fundId, initialInviteCode: result.inviteCode);
     }
@@ -108,7 +110,10 @@ class _HomeViewState extends State<HomeView> {
     }
   }
 
-  Future<void> _openFundLobby(String fundId, {String? initialInviteCode}) async {
+  Future<void> _openFundLobby(
+    String fundId, {
+    String? initialInviteCode,
+  }) async {
     final lobbyVm = FundLobbyViewModel(
       fundRepository: widget.fundRepository,
       fundId: fundId,
@@ -236,111 +241,110 @@ class _HomeViewState extends State<HomeView> {
                               message: 'Loading your funds...',
                             )
                           : _fundListViewModel.errorMessage != null &&
-                                  funds.isEmpty
-                              ? MandliListStateView.error(
-                                  message: _fundListViewModel.errorMessage!,
-                                  onRetry: _fundListViewModel.loadFunds,
-                                )
-                              : funds.isEmpty
-                              ? Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 24,
+                                funds.isEmpty
+                          ? MandliListStateView.error(
+                              message: _fundListViewModel.errorMessage!,
+                              onRetry: _fundListViewModel.loadFunds,
+                            )
+                          : funds.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 24,
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const MandliRing(
+                                    size: 132,
+                                    strokeWidth: 14,
+                                    totalSegments: 10,
+                                    paidSegments: 0,
+                                    dueSegments: 0,
+                                    centerChild: Icon(
+                                      Icons.group_outlined,
+                                      size: 34,
+                                      color: MandliColors.mutedText,
+                                    ),
                                   ),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
+                                  const SizedBox(height: 24),
+                                  Text(
+                                    'No funds yet',
+                                    style: MandliTheme.headingStyle(
+                                      fontSize: 22,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Start a new fund with friends or join one with an 8-character invite code.',
+                                    textAlign: TextAlign.center,
+                                    style: MandliTheme.bodyStyle(
+                                      color: MandliColors.mutedText,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  MandliPillButton(
+                                    label: 'Create fund',
+                                    backgroundColor: MandliColors.plum,
+                                    onPressed: _openCreateFund,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  MandliPillButton(
+                                    label: 'Join with code',
+                                    backgroundColor: MandliColors.ink,
+                                    onPressed: _openJoinFund,
+                                  ),
+                                ],
+                              ),
+                            )
+                          : Column(
+                              children: [
+                                Expanded(
+                                  child: RefreshIndicator(
+                                    onRefresh: _fundListViewModel.loadFunds,
+                                    child: ListView.separated(
+                                      itemCount: funds.length,
+                                      separatorBuilder: (_, _) =>
+                                          const Divider(),
+                                      itemBuilder: (context, index) {
+                                        final fund = funds[index];
+                                        return _FundRow(
+                                          fund: fund,
+                                          onTap: () => _openFund(fund),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    12,
+                                    16,
+                                    16,
+                                  ),
+                                  child: Row(
                                     children: [
-                                      const MandliRing(
-                                        size: 132,
-                                        strokeWidth: 14,
-                                        totalSegments: 10,
-                                        paidSegments: 0,
-                                        dueSegments: 0,
-                                        centerChild: Icon(
-                                          Icons.group_outlined,
-                                          size: 34,
-                                          color: MandliColors.mutedText,
+                                      Expanded(
+                                        child: MandliPillButton(
+                                          label: 'Create fund',
+                                          backgroundColor: MandliColors.plum,
+                                          onPressed: _openCreateFund,
                                         ),
                                       ),
-                                      const SizedBox(height: 24),
-                                      Text(
-                                        'No funds yet',
-                                        style: MandliTheme.headingStyle(
-                                          fontSize: 22,
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: MandliPillButton(
+                                          label: 'Join code',
+                                          backgroundColor: MandliColors.ink,
+                                          onPressed: _openJoinFund,
                                         ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        'Start a new fund with friends or join one with an 8-character invite code.',
-                                        textAlign: TextAlign.center,
-                                        style: MandliTheme.bodyStyle(
-                                          color: MandliColors.mutedText,
-                                        ),
-                                      ),
-                                      const Spacer(),
-                                      MandliPillButton(
-                                        label: 'Create fund',
-                                        backgroundColor: MandliColors.plum,
-                                        onPressed: _openCreateFund,
-                                      ),
-                                      const SizedBox(height: 12),
-                                      MandliPillButton(
-                                        label: 'Join with code',
-                                        backgroundColor: MandliColors.ink,
-                                        onPressed: _openJoinFund,
                                       ),
                                     ],
                                   ),
-                                )
-                              : Column(
-                                  children: [
-                                    Expanded(
-                                      child: RefreshIndicator(
-                                        onRefresh: _fundListViewModel.loadFunds,
-                                        child: ListView.separated(
-                                          itemCount: funds.length,
-                                          separatorBuilder: (_, _) =>
-                                              const Divider(),
-                                          itemBuilder: (context, index) {
-                                            final fund = funds[index];
-                                            return _FundRow(
-                                              fund: fund,
-                                              onTap: () => _openFund(fund),
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                    ),
-                                    Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        16,
-                                        12,
-                                        16,
-                                        16,
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Expanded(
-                                            child: MandliPillButton(
-                                              label: 'Create fund',
-                                              backgroundColor:
-                                                  MandliColors.plum,
-                                              onPressed: _openCreateFund,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 10),
-                                          Expanded(
-                                            child: MandliPillButton(
-                                              label: 'Join code',
-                                              backgroundColor: MandliColors.ink,
-                                              onPressed: _openJoinFund,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
                                 ),
+                              ],
+                            ),
                     ),
                   ],
                 );
@@ -361,22 +365,26 @@ class _FundRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (Color accent, IconData icon, String statusText) = switch (fund.status) {
+    final (
+      Color accent,
+      IconData icon,
+      String statusText,
+    ) = switch (fund.status) {
       FundStatus.active => (
-          MandliColors.jade,
-          Icons.donut_large_rounded,
-          'Active',
-        ),
+        MandliColors.jade,
+        Icons.donut_large_rounded,
+        'Active',
+      ),
       FundStatus.completed => (
-          MandliColors.plum,
-          Icons.check_circle_rounded,
-          'Completed',
-        ),
+        MandliColors.plum,
+        Icons.check_circle_rounded,
+        'Completed',
+      ),
       FundStatus.draft => (
-          MandliColors.marigold,
-          Icons.schedule_rounded,
-          'Draft',
-        ),
+        MandliColors.marigold,
+        Icons.schedule_rounded,
+        'Draft',
+      ),
     };
 
     return InkWell(

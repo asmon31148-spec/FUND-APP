@@ -47,31 +47,33 @@ class FundLedgerViewModel extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
 
-    _subscription = _ledgerRepository.watchFundLedger(fundId).listen(
-      (data) async {
-        final resolved = _selectedCycleId == null
-            ? data
-            : await _ledgerRepository.getFundLedger(
-                fundId,
-                cycleId: _selectedCycleId,
-              );
-        _snapshot = resolved;
-        if (resolved.activeCycle != null) {
-          _cycleCache[resolved.activeCycle!.id] = resolved;
-        }
-        try {
-          _deposits = await _protectionRepository.listDeposits(fundId);
-        } catch (_) {}
-        _isLoading = false;
-        _errorMessage = null;
-        notifyListeners();
-      },
-      onError: (_) {
-        _isLoading = false;
-        _errorMessage = 'Could not load fund ledger.';
-        notifyListeners();
-      },
-    );
+    _subscription = _ledgerRepository
+        .watchFundLedger(fundId)
+        .listen(
+          (data) async {
+            final resolved = _selectedCycleId == null
+                ? data
+                : await _ledgerRepository.getFundLedger(
+                    fundId,
+                    cycleId: _selectedCycleId,
+                  );
+            _snapshot = resolved;
+            if (resolved.activeCycle != null) {
+              _cycleCache[resolved.activeCycle!.id] = resolved;
+            }
+            try {
+              _deposits = await _protectionRepository.listDeposits(fundId);
+            } catch (_) {}
+            _isLoading = false;
+            _errorMessage = null;
+            notifyListeners();
+          },
+          onError: (_) {
+            _isLoading = false;
+            _errorMessage = 'Could not load fund ledger.';
+            notifyListeners();
+          },
+        );
   }
 
   Future<bool> claimPayment({
@@ -149,10 +151,8 @@ class FundLedgerViewModel extends ChangeNotifier {
 
   Future<bool> acknowledgePayout(String cycleId) async {
     return _runAction(
-      () => _ledgerRepository.acknowledgePayout(
-        fundId: fundId,
-        cycleId: cycleId,
-      ),
+      () =>
+          _ledgerRepository.acknowledgePayout(fundId: fundId, cycleId: cycleId),
     );
   }
 

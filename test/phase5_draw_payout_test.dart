@@ -133,6 +133,9 @@ void main() {
     expect(riyaWins, 2);
 
     final finalSnap = await ledgerRepo.getFundLedger(created.fundId);
-    expect(finalSnap.cycles.every((c) => c.status == CycleStatus.closed), isTrue);
+    expect(
+      finalSnap.cycles.every((c) => c.status == CycleStatus.closed),
+      isTrue,
+    );
   });
 }

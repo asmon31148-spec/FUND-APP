@@ -24,7 +24,7 @@ abstract interface class AuthRepository {
 /// Real Supabase-backed auth & profile repository.
 class SupabaseAuthRepository implements AuthRepository {
   SupabaseAuthRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+    : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
 
@@ -46,9 +46,10 @@ class SupabaseAuthRepository implements AuthRepository {
 
   UserProfile _mapUser(User user) {
     final meta = user.userMetadata ?? const <String, dynamic>{};
-    final rawName = (meta['display_name'] ?? meta['full_name'] ?? meta['name'] ?? '')
-        .toString()
-        .trim();
+    final rawName =
+        (meta['display_name'] ?? meta['full_name'] ?? meta['name'] ?? '')
+            .toString()
+            .trim();
     return UserProfile(
       id: user.id,
       email: user.email ?? '',
@@ -101,15 +102,14 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Future<void> signUpWithPassword(String email, String password) async {
-    await _client.auth.signUp(
-      email: email.trim(),
-      password: password,
-    );
+    await _client.auth.signUp(email: email.trim(), password: password);
   }
 
   @override
   Future<void> signInPreview(String email) {
-    throw UnsupportedError('Preview sign-in is disabled when Supabase is configured.');
+    throw UnsupportedError(
+      'Preview sign-in is disabled when Supabase is configured.',
+    );
   }
 
   @override

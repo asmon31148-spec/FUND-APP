@@ -48,7 +48,10 @@ void main() {
     activeName = 'Aman';
     var detail = await repo.getFundDetail(created.fundId);
     expect(detail.pendingMembers.length, 1);
-    await repo.approveMembership(created.fundId, detail.pendingMembers.first.id);
+    await repo.approveMembership(
+      created.fundId,
+      detail.pendingMembers.first.id,
+    );
 
     for (final guest in ['Sahil', 'Neha', 'Arjun', 'Priya', 'Kabir', 'Zoya']) {
       await repo.addGuestMember(
@@ -77,30 +80,30 @@ void main() {
     );
   });
 
-  test('Phase 3: cannot start with unfilled shares or unaccepted rules', () async {
-    final repo = LocalPreviewFundRepository(
-      currentUserIdProvider: () => 'host-1',
-      currentUserNameProvider: () => 'Aman',
-    );
+  test(
+    'Phase 3: cannot start with unfilled shares or unaccepted rules',
+    () async {
+      final repo = LocalPreviewFundRepository(
+        currentUserIdProvider: () => 'host-1',
+        currentUserNameProvider: () => 'Aman',
+      );
 
-    final created = await repo.createFund(
-      name: 'Test Fund',
-      instalmentPaise: 50000,
-      totalShares: 3,
-      dueDay: 5,
-      hostShares: 1,
-    );
+      final created = await repo.createFund(
+        name: 'Test Fund',
+        instalmentPaise: 50000,
+        totalShares: 3,
+        dueDay: 5,
+        hostShares: 1,
+      );
 
-    await repo.addGuestMember(
-      fundId: created.fundId,
-      guestName: 'Kabir',
-      shareCount: 1,
-    );
+      await repo.addGuestMember(
+        fundId: created.fundId,
+        guestName: 'Kabir',
+        shareCount: 1,
+      );
 
-    // Only 2/3 shares filled -> start must fail
-    await expectLater(
-      repo.startFund(created.fundId),
-      throwsStateError,
-    );
-  });
+      // Only 2/3 shares filled -> start must fail
+      await expectLater(repo.startFund(created.fundId), throwsStateError);
+    },
+  );
 }

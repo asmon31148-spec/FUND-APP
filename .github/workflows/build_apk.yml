@@ -35,29 +35,32 @@ jobs:
 
       - name: Analyze & Test
         run: |
+          dart format --output=none --set-exit-if-changed lib test
           flutter analyze
           flutter test
 
-      - name: Configure Android Release Signing
+      - name: Configure Android Release Signing (fail closed)
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > android/app/orbit-release.jks
-            STORE_PASS=$(printf "%s" "$STORE_PASS" | tr -d '\r\n')
-            KEY_PASS=$(printf "%s" "${KEY_PASS:-$STORE_PASS}" | tr -d '\r\n')
-            KEY_ALIAS=$(printf "%s" "$KEY_ALIAS" | tr -d '\r\n')
-            if keytool -keypasswd -keystore android/app/orbit-release.jks -alias "$KEY_ALIAS" -storepass "$STORE_PASS" -keypass "$KEY_PASS" -new "$KEY_PASS" >/dev/null 2>&1; then
-              printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=orbit-release.jks\n" \
-                "$STORE_PASS" "$KEY_PASS" "$KEY_ALIAS" > android/key.properties
-            else
-              echo "::warning::Keystore alias or key password mismatch; falling back to debug signing."
-              rm -f android/app/orbit-release.jks android/key.properties
-            fi
+          STORE_PASS=$(printf "%s" "$STORE_PASS" | tr -d '\r\n')
+          KEY_PASS=$(printf "%s" "${KEY_PASS:-$STORE_PASS}" | tr -d '\r\n')
+          KEY_ALIAS=$(printf "%s" "$KEY_ALIAS" | tr -d '\r\n')
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$STORE_PASS" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Missing required Android release signing secrets."
+            exit 1
           fi
+          echo "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > android/app/orbit-release.jks
+          if ! keytool -keypasswd -keystore android/app/orbit-release.jks -alias "$KEY_ALIAS" -storepass "$STORE_PASS" -keypass "$KEY_PASS" -new "$KEY_PASS" >/dev/null 2>&1; then
+            echo "::error::Keystore alias or password verification failed."
+            rm -f android/app/orbit-release.jks
+            exit 1
+          fi
+          printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=orbit-release.jks\n" \
+            "$STORE_PASS" "$KEY_PASS" "$KEY_ALIAS" > android/key.properties
 
       - name: Build Release APK
         run: |
@@ -77,8 +80,16 @@ jobs:
             --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }} \
             --dart-define=GOOGLE_WEB_CLIENT_ID=${{ secrets.GOOGLE_WEB_CLIENT_ID }})
 
-      - name: Rename APK to Orbit
-        run: cp build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/Orbit-v1.0.${{ github.run_number }}.apk"
+      - name: Rename & Verify Release APK Certificate
+        run: |
+          APK_PATH="build/app/outputs/flutter-apk/Orbit-v1.0.${{ github.run_number }}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$APK_PATH"
+          CERT_SHA1=$(keytool -printcert -jarfile "$APK_PATH" | grep -m1 "SHA1:" | awk '{print $2}')
+          echo "Release APK SHA1: $CERT_SHA1"
+          if [ "$CERT_SHA1" != "22:E5:E8:51:3F:3E:46:43:23:34:5E:79:5A:BC:7B:49:20:B8:2D:93" ]; then
+            echo "::error::APK is not signed with the expected release certificate."
+            exit 1
+          fi
 
       - name: Upload APK to GitHub Release (direct .apk download)
         uses: softprops/action-gh-release@v2

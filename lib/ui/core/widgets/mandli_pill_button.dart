@@ -55,10 +55,12 @@ class _MandliPillButtonState extends State<MandliPillButton> {
             style: FilledButton.styleFrom(
               backgroundColor: widget.backgroundColor,
               foregroundColor: widget.foregroundColor,
-              disabledBackgroundColor:
-                  widget.backgroundColor.withValues(alpha: 0.45),
-              disabledForegroundColor:
-                  widget.foregroundColor.withValues(alpha: 0.8),
+              disabledBackgroundColor: widget.backgroundColor.withValues(
+                alpha: 0.45,
+              ),
+              disabledForegroundColor: widget.foregroundColor.withValues(
+                alpha: 0.8,
+              ),
               shape: const StadiumBorder(),
               padding: const EdgeInsets.symmetric(horizontal: 20),
               textStyle: MandliTheme.bodyStyle(

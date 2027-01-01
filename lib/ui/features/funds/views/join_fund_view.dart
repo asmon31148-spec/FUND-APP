@@ -159,8 +159,9 @@ class _JoinFundViewState extends State<JoinFundView> {
                         ),
                       ] else ...[
                         OutlinedButton.icon(
-                          onPressed:
-                              widget.viewModel.isBusy ? null : _lookupGuests,
+                          onPressed: widget.viewModel.isBusy
+                              ? null
+                              : _lookupGuests,
                           icon: const Icon(Icons.search_rounded),
                           label: const Text('Find my guest name'),
                         ),

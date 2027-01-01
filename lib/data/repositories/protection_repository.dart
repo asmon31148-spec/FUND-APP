@@ -7,13 +7,19 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// Contract for security deposit ledger, late cover, and in-app alerts.
 abstract interface class ProtectionRepository {
   Future<List<SecurityDeposit>> listDeposits(String fundId);
-  Future<void> coverWithDeposit({required String fundId, required String paymentId});
+  Future<void> coverWithDeposit({
+    required String fundId,
+    required String paymentId,
+  });
   Future<void> coverWithGuarantor({
     required String fundId,
     required String paymentId,
     String reference,
   });
-  Future<void> returnDeposit({required String fundId, required String depositId});
+  Future<void> returnDeposit({
+    required String fundId,
+    required String depositId,
+  });
 
   Future<List<InAppAlert>> listAlerts();
   Future<void> markAlertRead(String alertId);
@@ -39,21 +45,23 @@ class SupabaseProtectionRepository implements ProtectionRepository {
         .eq('fund_id', fundId)
         .order('updated_at');
 
-    return (rows as List<dynamic>).map((raw) {
-      final r = raw as Map<String, dynamic>;
-      final share = r['shares'] as Map<String, dynamic>?;
-      final membershipId = (share?['membership_id'] as String?) ?? '';
-      final member = memberMap[membershipId];
+    return (rows as List<dynamic>)
+        .map((raw) {
+          final r = raw as Map<String, dynamic>;
+          final share = r['shares'] as Map<String, dynamic>?;
+          final membershipId = (share?['membership_id'] as String?) ?? '';
+          final member = memberMap[membershipId];
 
-      return SecurityDeposit(
-        id: r['id'] as String,
-        fundId: r['fund_id'] as String,
-        shareId: r['share_id'] as String,
-        memberName: member?.displayName ?? 'Member',
-        amountPaise: (r['amount_paise'] as num).toInt(),
-        state: DepositState.fromString(r['state'] as String),
-      );
-    }).toList(growable: false);
+          return SecurityDeposit(
+            id: r['id'] as String,
+            fundId: r['fund_id'] as String,
+            shareId: r['share_id'] as String,
+            memberName: member?.displayName ?? 'Member',
+            amountPaise: (r['amount_paise'] as num).toInt(),
+            state: DepositState.fromString(r['state'] as String),
+          );
+        })
+        .toList(growable: false);
   }
 
   @override
@@ -98,21 +106,23 @@ class SupabaseProtectionRepository implements ProtectionRepository {
         .order('created_at', ascending: false)
         .limit(50);
 
-    return (rows as List<dynamic>).map((raw) {
-      final r = raw as Map<String, dynamic>;
-      return InAppAlert(
-        id: r['id'] as String,
-        fundId: r['fund_id'] as String?,
-        userId: r['user_id'] as String,
-        dedupKey: r['dedup_key'] as String,
-        title: r['title'] as String,
-        body: r['body'] as String,
-        createdAt: DateTime.parse(r['created_at'] as String),
-        readAt: r['read_at'] != null
-            ? DateTime.parse(r['read_at'] as String)
-            : null,
-      );
-    }).toList(growable: false);
+    return (rows as List<dynamic>)
+        .map((raw) {
+          final r = raw as Map<String, dynamic>;
+          return InAppAlert(
+            id: r['id'] as String,
+            fundId: r['fund_id'] as String?,
+            userId: r['user_id'] as String,
+            dedupKey: r['dedup_key'] as String,
+            title: r['title'] as String,
+            body: r['body'] as String,
+            createdAt: DateTime.parse(r['created_at'] as String),
+            readAt: r['read_at'] != null
+                ? DateTime.parse(r['read_at'] as String)
+                : null,
+          );
+        })
+        .toList(growable: false);
   }
 
   @override

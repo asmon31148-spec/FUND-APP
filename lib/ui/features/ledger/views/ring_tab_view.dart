@@ -33,10 +33,7 @@ class RingTabView extends StatelessWidget {
 
   String _formatDate(DateTime dt) => '${dt.day} ${_months[dt.month - 1]}';
 
-  void _openClaimSheet(
-    BuildContext context,
-    SharePayment targetPayment,
-  ) {
+  void _openClaimSheet(BuildContext context, SharePayment targetPayment) {
     final refController = TextEditingController();
     Uint8List? proofBytes;
     String? proofName;
@@ -130,8 +127,8 @@ class RingTabView extends StatelessWidget {
                             );
                             return;
                           }
-                          final ext = proofName != null &&
-                                  proofName!.contains('.')
+                          final ext =
+                              proofName != null && proofName!.contains('.')
                               ? proofName!.split('.').last
                               : 'jpg';
                           final ok = await viewModel.claimPayment(
@@ -313,7 +310,10 @@ class RingTabView extends StatelessWidget {
       );
     }
     if (dueDate != null) {
-      final csp = CycleSharePayment(payment: myPayments.first, dueDate: dueDate);
+      final csp = CycleSharePayment(
+        payment: myPayments.first,
+        dueDate: dueDate,
+      );
       final diff = csp.daysRelativeToDue();
       if (diff > 0) {
         return (
@@ -336,10 +336,7 @@ class RingTabView extends StatelessWidget {
 }
 
 class _RingMemberStatusRow extends StatelessWidget {
-  const _RingMemberStatusRow({
-    required this.payment,
-    required this.dueDate,
-  });
+  const _RingMemberStatusRow({required this.payment, required this.dueDate});
 
   final SharePayment payment;
   final DateTime dueDate;
@@ -347,22 +344,21 @@ class _RingMemberStatusRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final csp = CycleSharePayment(payment: payment, dueDate: dueDate);
-    final (IconData icon, Color color, String label) =
-        payment.status.isPaidOrCovered
-            ? (Icons.check_circle_rounded, MandliColors.jade, 'Paid')
-            : payment.status == PaymentStatus.claimed
-                ? (
-                    Icons.more_horiz_rounded,
-                    MandliColors.amber,
-                    'Check payment',
-                  )
-                : csp.isLate()
-                    ? (
-                        Icons.error_rounded,
-                        MandliColors.red,
-                        'Late ${csp.daysRelativeToDue()}d',
-                      )
-                    : (Icons.schedule_rounded, MandliColors.amber, 'Due');
+    final (
+      IconData icon,
+      Color color,
+      String label,
+    ) = payment.status.isPaidOrCovered
+        ? (Icons.check_circle_rounded, MandliColors.jade, 'Paid')
+        : payment.status == PaymentStatus.claimed
+        ? (Icons.more_horiz_rounded, MandliColors.amber, 'Check payment')
+        : csp.isLate()
+        ? (
+            Icons.error_rounded,
+            MandliColors.red,
+            'Late ${csp.daysRelativeToDue()}d',
+          )
+        : (Icons.schedule_rounded, MandliColors.amber, 'Due');
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 11),

@@ -84,7 +84,9 @@ class _SignInViewState extends State<SignInView> {
                           width: double.infinity,
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: MandliColors.marigold.withValues(alpha: 0.14),
+                            color: MandliColors.marigold.withValues(
+                              alpha: 0.14,
+                            ),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Row(

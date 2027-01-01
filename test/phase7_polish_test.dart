@@ -44,24 +44,21 @@ class _OfflineLedgerRepository implements LedgerRepository {
   Future<void> confirmPayment({
     required String fundId,
     required String paymentId,
-  }) =>
-      throw StateError('Offline');
+  }) => throw StateError('Offline');
 
   @override
   Future<void> rejectPayment({
     required String fundId,
     required String paymentId,
     required String reason,
-  }) =>
-      throw StateError('Offline');
+  }) => throw StateError('Offline');
 
   @override
   Future<void> reversePayment({
     required String fundId,
     required String paymentId,
     required String reason,
-  }) =>
-      throw StateError('Offline');
+  }) => throw StateError('Offline');
 
   @override
   Future<String> runDraw({required String fundId, required String cycleId}) =>
@@ -71,23 +68,20 @@ class _OfflineLedgerRepository implements LedgerRepository {
   Future<void> acceptGuarantor({
     required String fundId,
     required String cycleId,
-  }) =>
-      throw StateError('Offline');
+  }) => throw StateError('Offline');
 
   @override
   Future<void> recordPayout({
     required String fundId,
     required String cycleId,
     required String reference,
-  }) =>
-      throw StateError('Offline');
+  }) => throw StateError('Offline');
 
   @override
   Future<void> acknowledgePayout({
     required String fundId,
     required String cycleId,
-  }) =>
-      throw StateError('Offline');
+  }) => throw StateError('Offline');
 }
 
 void main() {
@@ -95,36 +89,37 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('Phase 7: 360px layout with 1.5x large text and reduced motion has no overflow', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(360, 640);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'Phase 7: 360px layout with 1.5x large text and reduced motion has no overflow',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    final prefs = await SharedPreferences.getInstance();
-    final authRepo = LocalPreviewAuthRepository(prefs: prefs);
-    addTearDown(authRepo.dispose);
+      final prefs = await SharedPreferences.getInstance();
+      final authRepo = LocalPreviewAuthRepository(prefs: prefs);
+      addTearDown(authRepo.dispose);
 
-    await tester.pumpWidget(
-      MediaQuery(
-        data: const MediaQueryData(
-          size: Size(360, 640),
-          textScaler: TextScaler.linear(1.5),
-          disableAnimations: true,
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(360, 640),
+            textScaler: TextScaler.linear(1.5),
+            disableAnimations: true,
+          ),
+          child: MandliApp(
+            authRepository: authRepo,
+            isSupabaseConfigured: false,
+          ),
         ),
-        child: MandliApp(
-          authRepository: authRepo,
-          isSupabaseConfigured: false,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Orbit'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.text('Orbit'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('Phase 7: offline phone does not show a payment as saved', (
     tester,
@@ -167,9 +162,7 @@ void main() {
     );
     addTearDown(vm.dispose);
 
-    await tester.pumpWidget(
-      MaterialApp(home: FundShellView(viewModel: vm)),
-    );
+    await tester.pumpWidget(MaterialApp(home: FundShellView(viewModel: vm)));
     await tester.pumpAndSettle();
 
     final pay = vm.snapshot!.myPayments.first;

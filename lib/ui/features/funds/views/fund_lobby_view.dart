@@ -71,8 +71,10 @@ class _FundLobbyViewState extends State<FundLobbyView> {
   Future<void> _showAddGuestDialog(FundDetail detail) async {
     final nameController = TextEditingController();
     var shares = 1;
-    final maxAllowed = detail.remainingShares
-        .clamp(1, detail.fund.maxSharesPerMember);
+    final maxAllowed = detail.remainingShares.clamp(
+      1,
+      detail.fund.maxSharesPerMember,
+    );
 
     await showDialog<void>(
       context: context,
@@ -181,15 +183,17 @@ class _FundLobbyViewState extends State<FundLobbyView> {
               TextField(
                 controller: sharesCtrl,
                 keyboardType: TextInputType.number,
-                decoration:
-                    const InputDecoration(labelText: 'Duration / shares'),
+                decoration: const InputDecoration(
+                  labelText: 'Duration / shares',
+                ),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: dueCtrl,
                 keyboardType: TextInputType.number,
-                decoration:
-                    const InputDecoration(labelText: 'Due day (1 to 28)'),
+                decoration: const InputDecoration(
+                  labelText: 'Due day (1 to 28)',
+                ),
               ),
             ],
           ),
@@ -286,12 +290,18 @@ class _FundLobbyViewState extends State<FundLobbyView> {
                 children: [
                   IconButton(
                     tooltip: 'Edit fund',
-                    icon: const Icon(Icons.edit_outlined, color: MandliColors.plum),
+                    icon: const Icon(
+                      Icons.edit_outlined,
+                      color: MandliColors.plum,
+                    ),
                     onPressed: () => _showEditFundDialog(detail),
                   ),
                   IconButton(
                     tooltip: 'Delete draft',
-                    icon: const Icon(Icons.delete_outline, color: MandliColors.red),
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      color: MandliColors.red,
+                    ),
                     onPressed: _confirmDeleteFund,
                   ),
                 ],
@@ -352,7 +362,8 @@ class _FundLobbyViewState extends State<FundLobbyView> {
                                   '${detail.filledShares} of ${fund.totalShares} shares filled',
                                   style: MandliTheme.headingStyle(
                                     fontSize: 18,
-                                    color: detail.filledShares == fund.totalShares
+                                    color:
+                                        detail.filledShares == fund.totalShares
                                         ? MandliColors.jade
                                         : MandliColors.plum,
                                     tabularFigures: true,
@@ -446,12 +457,14 @@ class _FundLobbyViewState extends State<FundLobbyView> {
                           for (final mem in detail.approvedMembers) ...[
                             _MemberRow(
                               member: mem,
-                              onRemove: (isHost &&
+                              onRemove:
+                                  (isHost &&
                                       !fund.isLocked &&
                                       mem.role != FundRole.host)
                                   ? () => vm.removeMember(mem.id)
                                   : null,
-                              onManageRole: (detail.currentMember?.role ==
+                              onManageRole:
+                                  (detail.currentMember?.role ==
                                           FundRole.host &&
                                       !mem.isGuest &&
                                       mem.role != FundRole.host)
@@ -466,8 +479,9 @@ class _FundLobbyViewState extends State<FundLobbyView> {
                               child: Container(
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: MandliColors.marigold
-                                      .withValues(alpha: 0.14),
+                                  color: MandliColors.marigold.withValues(
+                                    alpha: 0.14,
+                                  ),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
@@ -553,14 +567,15 @@ class _FundLobbyViewState extends State<FundLobbyView> {
                                       }
                                     : null,
                               )
-                            : (currentMem != null && !currentMem.hasAcceptedRules)
-                                ? MandliPillButton(
-                                    label: 'Agree to rules',
-                                    backgroundColor: MandliColors.plum,
-                                    isLoading: vm.isBusy,
-                                    onPressed: vm.acceptRules,
-                                  )
-                                : const SizedBox.shrink(),
+                            : (currentMem != null &&
+                                  !currentMem.hasAcceptedRules)
+                            ? MandliPillButton(
+                                label: 'Agree to rules',
+                                backgroundColor: MandliColors.plum,
+                                isLoading: vm.isBusy,
+                                onPressed: vm.acceptRules,
+                              )
+                            : const SizedBox.shrink(),
                       ),
                   ],
                 );
@@ -678,8 +693,7 @@ class _MemberRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sharesLabel =
-        member.effectiveShares == 2 ? '2 shares' : '1 share';
+    final sharesLabel = member.effectiveShares == 2 ? '2 shares' : '1 share';
     final roleLabel = switch (member.role) {
       FundRole.host => 'Host',
       FundRole.coHost => 'Co-host',
@@ -687,31 +701,31 @@ class _MemberRow extends StatelessWidget {
       FundRole.member => 'Member',
     };
 
-    final (IconData icon, Color color, String statusText) =
-        switch (member.status) {
+    final (
+      IconData icon,
+      Color color,
+      String statusText,
+    ) = switch (member.status) {
       MembershipStatus.pending => (
-          Icons.hourglass_top_rounded,
-          MandliColors.amber,
-          'Waiting approval',
-        ),
+        Icons.hourglass_top_rounded,
+        MandliColors.amber,
+        'Waiting approval',
+      ),
       MembershipStatus.rejected => (
-          Icons.cancel_outlined,
-          MandliColors.red,
-          'Rejected',
-        ),
-      MembershipStatus.approved => member.isGuest
-          ? (Icons.person_outline_rounded, MandliColors.plum, 'Guest seat')
-          : member.hasAcceptedRules
-              ? (
-                  Icons.check_circle_rounded,
-                  MandliColors.jade,
-                  'Rules accepted',
-                )
-              : (
-                  Icons.info_outline_rounded,
-                  MandliColors.amber,
-                  'Needs rule accept',
-                ),
+        Icons.cancel_outlined,
+        MandliColors.red,
+        'Rejected',
+      ),
+      MembershipStatus.approved =>
+        member.isGuest
+            ? (Icons.person_outline_rounded, MandliColors.plum, 'Guest seat')
+            : member.hasAcceptedRules
+            ? (Icons.check_circle_rounded, MandliColors.jade, 'Rules accepted')
+            : (
+                Icons.info_outline_rounded,
+                MandliColors.amber,
+                'Needs rule accept',
+              ),
     };
 
     return InkWell(

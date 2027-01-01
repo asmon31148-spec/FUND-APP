@@ -60,18 +60,18 @@ enum CycleFrequency {
   }
 
   String get apiValue => switch (this) {
-        CycleFrequency.weekly => 'weekly',
-        CycleFrequency.biweekly => 'biweekly',
-        CycleFrequency.monthly => 'monthly',
-        CycleFrequency.custom => 'custom',
-      };
+    CycleFrequency.weekly => 'weekly',
+    CycleFrequency.biweekly => 'biweekly',
+    CycleFrequency.monthly => 'monthly',
+    CycleFrequency.custom => 'custom',
+  };
 
   String get label => switch (this) {
-        CycleFrequency.weekly => 'Weekly',
-        CycleFrequency.biweekly => 'Every 2 weeks',
-        CycleFrequency.monthly => 'Monthly',
-        CycleFrequency.custom => 'Custom days',
-      };
+    CycleFrequency.weekly => 'Weekly',
+    CycleFrequency.biweekly => 'Every 2 weeks',
+    CycleFrequency.monthly => 'Monthly',
+    CycleFrequency.custom => 'Custom days',
+  };
 }
 
 class Fund {
@@ -106,6 +106,31 @@ class Fund {
   int get potPaise => instalmentPaise * totalShares;
   int get totalCycles => totalShares;
   bool get isLocked => status != FundStatus.draft;
+
+  int get effectiveDurationDays {
+    if (totalDurationDays != null && totalDurationDays! >= 2) {
+      return totalDurationDays!;
+    }
+    return switch (cycleFrequency) {
+      CycleFrequency.weekly => totalShares * 7,
+      CycleFrequency.biweekly => totalShares * 14,
+      CycleFrequency.custom => totalShares * (cycleIntervalDays ?? 30),
+      CycleFrequency.monthly => totalShares * 30,
+    };
+  }
+
+  /// Shared cycle due-date formula matching `start_fund()` in Postgres.
+  DateTime computeCycleDueDate(DateTime startIstDate, int cycleNumber) {
+    final daysOffset = ((cycleNumber * effectiveDurationDays) / totalShares)
+        .round();
+    final clamped = daysOffset < 1 ? 1 : daysOffset;
+    final base = DateTime(
+      startIstDate.year,
+      startIstDate.month,
+      startIstDate.day,
+    );
+    return base.add(Duration(days: clamped));
+  }
 }
 
 class FundMember {
@@ -172,9 +197,8 @@ class FundDetail {
 
   int get remainingShares => fund.totalShares - filledShares;
 
-  bool get allAccountMembersAcceptedRules => approvedMembers
-      .where((m) => !m.isGuest)
-      .every((m) => m.hasAcceptedRules);
+  bool get allAccountMembersAcceptedRules =>
+      approvedMembers.where((m) => !m.isGuest).every((m) => m.hasAcceptedRules);
 
   bool get canStart =>
       !fund.isLocked &&
@@ -187,28 +211,28 @@ abstract final class MandliCoreRules {
   static const List<({String title, String detail})> items = [
     (
       title: 'Share',
-      detail: 'The unit of the fund. One person may hold 1 or 2 shares.',
+      detail: 'The unit of the fund. One person may hold 1 or more shares up to the host-configured limit.',
     ),
     (
       title: 'Cycles',
-      detail: 'Always equal to the number of shares, so each share wins once.',
+      detail: 'Always equal to the number of shares, spaced evenly across the total fund duration.',
     ),
     (
-      title: 'Two shares',
-      detail:
-          'Pays double each cycle, gets two draw entries, and receives the pot twice.',
+      title: 'Multiple shares',
+      detail: 'Pays per share each cycle, gets one draw entry per share, and wins once per share.',
     ),
     (
       title: 'After winning',
-      detail: 'Keeps paying every instalment until the last cycle.',
+      detail: 'Keeps paying every cycle until the last draw.',
     ),
     (
       title: 'Draw',
-      detail: 'Opens only when every share for that cycle is confirmed or covered.',
+      detail:
+          'Opens only when every share for that cycle is confirmed or covered.',
     ),
     (
       title: 'Changes',
-      detail: 'Amount, share count, and due day cannot be edited after start.',
+      detail: 'Amount, share count, and duration cannot be edited after start.',
     ),
   ];
 

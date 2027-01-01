@@ -101,7 +101,7 @@ class FundListViewModel extends ChangeNotifier {
   }
 
   Future<List<({String membershipId, String guestName, int shareCount})>>
-      listUnclaimedGuests(String inviteCode) async {
+  listUnclaimedGuests(String inviteCode) async {
     _isBusy = true;
     _errorMessage = null;
     notifyListeners();

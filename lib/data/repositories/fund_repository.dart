@@ -45,7 +45,7 @@ abstract interface class FundRepository {
   Future<void> transferHost(String fundId, String newHostMembershipId);
 
   Future<List<({String membershipId, String guestName, int shareCount})>>
-      listUnclaimedGuests(String inviteCode);
+  listUnclaimedGuests(String inviteCode);
 
   Future<String> claimGuestSeat({
     required String inviteCode,
@@ -68,7 +68,7 @@ abstract interface class FundRepository {
 /// Supabase-backed implementation using Phase 3 SECURITY DEFINER RPCs.
 class SupabaseFundRepository implements FundRepository {
   SupabaseFundRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+    : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
   final Map<String, String> _cachedInviteCodes = {};
@@ -90,8 +90,11 @@ class SupabaseFundRepository implements FundRepository {
 
   @override
   Future<FundDetail> getFundDetail(String fundId) async {
-    final fundRow =
-        await _client.from('funds').select().eq('id', fundId).single();
+    final fundRow = await _client
+        .from('funds')
+        .select()
+        .eq('id', fundId)
+        .single();
     final fund = _mapFund(fundRow);
 
     final memRows = await _client
@@ -100,45 +103,52 @@ class SupabaseFundRepository implements FundRepository {
         .eq('fund_id', fundId)
         .order('created_at');
 
-    final shareRows =
-        await _client.from('shares').select('membership_id').eq('fund_id', fundId);
+    final shareRows = await _client
+        .from('shares')
+        .select('membership_id')
+        .eq('fund_id', fundId);
 
     final shareCounts = <String, int>{};
     for (final row in (shareRows as List<dynamic>)) {
-      final membershipId = (row as Map<String, dynamic>)['membership_id'] as String;
+      final membershipId =
+          (row as Map<String, dynamic>)['membership_id'] as String;
       shareCounts[membershipId] = (shareCounts[membershipId] ?? 0) + 1;
     }
 
-    final members = (memRows as List<dynamic>).map((raw) {
-      final row = raw as Map<String, dynamic>;
-      final profile = row['profiles'] as Map<String, dynamic>?;
-      final guestName = (row['guest_name'] as String?)?.trim() ?? '';
-      final profileName = (profile?['display_name'] as String?)?.trim() ?? '';
-      final displayName = guestName.isNotEmpty
-          ? guestName
-          : (profileName.isNotEmpty ? profileName : 'Member');
+    final members = (memRows as List<dynamic>)
+        .map((raw) {
+          final row = raw as Map<String, dynamic>;
+          final profile = row['profiles'] as Map<String, dynamic>?;
+          final guestName = (row['guest_name'] as String?)?.trim() ?? '';
+          final profileName =
+              (profile?['display_name'] as String?)?.trim() ?? '';
+          final displayName = guestName.isNotEmpty
+              ? guestName
+              : (profileName.isNotEmpty ? profileName : 'Member');
 
-      final id = row['id'] as String;
-      return FundMember(
-        id: id,
-        fundId: row['fund_id'] as String,
-        userId: row['user_id'] as String?,
-        displayName: displayName,
-        role: FundRole.fromString(row['role'] as String),
-        status: MembershipStatus.fromString(row['status'] as String),
-        requestedShares: (row['requested_shares'] as num?)?.toInt() ?? 1,
-        allocatedShares: shareCounts[id] ?? 0,
-        acceptedRulesAt: row['accepted_rules_at'] != null
-            ? DateTime.parse(row['accepted_rules_at'] as String)
-            : null,
-      );
-    }).toList(growable: false);
+          final id = row['id'] as String;
+          return FundMember(
+            id: id,
+            fundId: row['fund_id'] as String,
+            userId: row['user_id'] as String?,
+            displayName: displayName,
+            role: FundRole.fromString(row['role'] as String),
+            status: MembershipStatus.fromString(row['status'] as String),
+            requestedShares: (row['requested_shares'] as num?)?.toInt() ?? 1,
+            allocatedShares: shareCounts[id] ?? 0,
+            acceptedRulesAt: row['accepted_rules_at'] != null
+                ? DateTime.parse(row['accepted_rules_at'] as String)
+                : null,
+          );
+        })
+        .toList(growable: false);
 
     return FundDetail(
       fund: fund,
       members: members,
       currentUserId: _uid,
-      latestInviteCode: _cachedInviteCodes[fundId] ?? await _loadSavedInviteCode(fundId),
+      latestInviteCode:
+          _cachedInviteCodes[fundId] ?? await _loadSavedInviteCode(fundId),
     );
   }
 
@@ -259,18 +269,12 @@ class SupabaseFundRepository implements FundRepository {
 
   @override
   Future<void> acceptRules(String fundId) async {
-    await _client.rpc<void>(
-      'accept_fund_rules',
-      params: {'p_fund_id': fundId},
-    );
+    await _client.rpc<void>('accept_fund_rules', params: {'p_fund_id': fundId});
   }
 
   @override
   Future<void> startFund(String fundId) async {
-    await _client.rpc<void>(
-      'start_fund',
-      params: {'p_fund_id': fundId},
-    );
+    await _client.rpc<void>('start_fund', params: {'p_fund_id': fundId});
   }
 
   @override
@@ -295,20 +299,22 @@ class SupabaseFundRepository implements FundRepository {
 
   @override
   Future<List<({String membershipId, String guestName, int shareCount})>>
-      listUnclaimedGuests(String inviteCode) async {
+  listUnclaimedGuests(String inviteCode) async {
     final hash = InviteCodeService.hashCodeValue(inviteCode);
     final rows = await _client.rpc<List<dynamic>>(
       'list_unclaimed_guests',
       params: {'p_invite_hash': hash},
     );
-    return rows.map((raw) {
-      final r = raw as Map<String, dynamic>;
-      return (
-        membershipId: r['membership_id'] as String,
-        guestName: (r['guest_name'] as String?) ?? 'Guest',
-        shareCount: (r['share_count'] as num?)?.toInt() ?? 1,
-      );
-    }).toList(growable: false);
+    return rows
+        .map((raw) {
+          final r = raw as Map<String, dynamic>;
+          return (
+            membershipId: r['membership_id'] as String,
+            guestName: (r['guest_name'] as String?) ?? 'Guest',
+            shareCount: (r['share_count'] as num?)?.toInt() ?? 1,
+          );
+        })
+        .toList(growable: false);
   }
 
   @override
@@ -350,10 +356,7 @@ class SupabaseFundRepository implements FundRepository {
 
   @override
   Future<void> deleteDraftFund(String fundId) async {
-    await _client.rpc<void>(
-      'delete_draft_fund',
-      params: {'p_fund_id': fundId},
-    );
+    await _client.rpc<void>('delete_draft_fund', params: {'p_fund_id': fundId});
   }
 
   @override
@@ -526,7 +529,9 @@ class LocalPreviewFundRepository implements FundRepository {
     final fund = _funds[matchedFundId]!;
     if (fund.isLocked) throw StateError('This fund has already started.');
     if (shareCount < 1 || shareCount > fund.maxSharesPerMember) {
-      throw ArgumentError('Share count must be 1 or ${fund.maxSharesPerMember}.');
+      throw ArgumentError(
+        'Share count must be 1 or ${fund.maxSharesPerMember}.',
+      );
     }
 
     final uid = _currentUserIdProvider();
@@ -566,7 +571,8 @@ class LocalPreviewFundRepository implements FundRepository {
     final target = mems[index];
     if (target.status == MembershipStatus.approved) return;
 
-    if (detail.filledShares + target.requestedShares > detail.fund.totalShares) {
+    if (detail.filledShares + target.requestedShares >
+        detail.fund.totalShares) {
       throw StateError('Not enough remaining shares in this fund.');
     }
 
@@ -693,6 +699,9 @@ class LocalPreviewFundRepository implements FundRepository {
       totalShares: fund.totalShares,
       dueDay: fund.dueDay,
       maxSharesPerMember: fund.maxSharesPerMember,
+      cycleFrequency: fund.cycleFrequency,
+      cycleIntervalDays: fund.cycleIntervalDays,
+      totalDurationDays: fund.totalDurationDays,
       createdBy: fund.createdBy,
       startedAt: DateTime.now(),
     );
@@ -769,7 +778,7 @@ class LocalPreviewFundRepository implements FundRepository {
 
   @override
   Future<List<({String membershipId, String guestName, int shareCount})>>
-      listUnclaimedGuests(String inviteCode) async {
+  listUnclaimedGuests(String inviteCode) async {
     final hash = InviteCodeService.hashCodeValue(inviteCode);
     String? matchedFundId;
     for (final entry in _inviteHashes.entries) {
@@ -859,6 +868,9 @@ class LocalPreviewFundRepository implements FundRepository {
       totalShares: totalShares,
       dueDay: dueDay,
       maxSharesPerMember: detail.fund.maxSharesPerMember,
+      cycleFrequency: detail.fund.cycleFrequency,
+      cycleIntervalDays: detail.fund.cycleIntervalDays,
+      totalDurationDays: detail.fund.totalDurationDays,
       createdBy: detail.fund.createdBy,
       startedAt: detail.fund.startedAt,
     );

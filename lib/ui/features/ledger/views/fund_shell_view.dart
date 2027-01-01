@@ -64,29 +64,30 @@ class _FundShellViewState extends State<FundShellView> {
                   );
                 }
 
-                final isUpcomingCycle = snapshot.activeCycle != null &&
+                final isUpcomingCycle =
+                    snapshot.activeCycle != null &&
                     snapshot.payments.isEmpty &&
                     (_tabIndex == 0 || _tabIndex == 1 || _tabIndex == 3);
 
                 final tabBody = isUpcomingCycle
                     ? MandliListStateView.empty(
                         icon: Icons.schedule_rounded,
-                        title: 'Cycle ${snapshot.activeCycle!.number} not open yet',
-                        message:
-                            'This cycle opens automatically after the previous cycle payout is confirmed.',
+                        title:
+                            'Cycle ${snapshot.activeCycle!.number} not open yet',
+                        message: 'This cycle opens automatically after the previous cycle payout is confirmed.',
                       )
                     : switch (_tabIndex) {
                         0 => RingTabView(viewModel: vm),
                         1 => PeopleTabView(viewModel: vm),
                         2 => LedgerTabView(
-                            entries: snapshot.auditEntries,
-                            deposits: vm.deposits,
-                            canReturnDeposits:
-                                snapshot.detail.isCurrentUserHost &&
-                                    snapshot.detail.fund.status ==
-                                        FundStatus.completed,
-                            onReturnDeposit: vm.returnDeposit,
-                          ),
+                          entries: snapshot.auditEntries,
+                          deposits: vm.deposits,
+                          canReturnDeposits:
+                              snapshot.detail.isCurrentUserHost &&
+                              snapshot.detail.fund.status ==
+                                  FundStatus.completed,
+                          onReturnDeposit: vm.returnDeposit,
+                        ),
                         3 => DrawTabView(viewModel: vm),
                         _ => _RulesTabView(fund: snapshot.detail.fund),
                       };
@@ -206,10 +207,7 @@ class _RulesTabView extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         for (final rule in MandliCoreRules.items) ...[
-          Text(
-            rule.title,
-            style: MandliTheme.headingStyle(fontSize: 16),
-          ),
+          Text(rule.title, style: MandliTheme.headingStyle(fontSize: 16)),
           const SizedBox(height: 2),
           Text(
             rule.detail,

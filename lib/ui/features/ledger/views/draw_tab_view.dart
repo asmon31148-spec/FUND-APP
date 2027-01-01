@@ -354,7 +354,8 @@ class _DrawTabViewState extends State<DrawTabView>
                         draw.winnerUserId == snapshot.detail.currentUserId) ||
                     (draw.winnerIsGuest && isHost))) ...[
               MandliPillButton(
-                label: 'Confirm I received ${formatRupeesFromPaise(fund.potPaise)}',
+                label:
+                    'Confirm I received ${formatRupeesFromPaise(fund.potPaise)}',
                 backgroundColor: MandliColors.jade,
                 isLoading: vm.isBusy,
                 onPressed: () => vm.acknowledgePayout(cycle.id),

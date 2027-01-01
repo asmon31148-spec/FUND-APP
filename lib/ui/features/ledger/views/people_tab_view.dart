@@ -30,29 +30,31 @@ class PeopleTabView extends StatelessWidget {
             final isPrimaryHost =
                 viewModel.snapshot?.detail.currentMember?.role == FundRole.host;
             FundMember? targetMember;
-            for (final m in viewModel.snapshot?.detail.members ?? const <FundMember>[]) {
+            for (final m
+                in viewModel.snapshot?.detail.members ?? const <FundMember>[]) {
               if (m.id == payment.membershipId) {
                 targetMember = m;
                 break;
               }
             }
-            final canManageRole = isPrimaryHost &&
+            final canManageRole =
+                isPrimaryHost &&
                 viewModel.fundRepository != null &&
                 targetMember != null &&
                 !targetMember.isGuest &&
                 targetMember.role != FundRole.host;
             final isCollecting =
                 viewModel.snapshot?.activeCycle?.status ==
-                    CycleStatus.collecting;
-            final canConfirm = payment.status == PaymentStatus.claimed ||
+                CycleStatus.collecting;
+            final canConfirm =
+                payment.status == PaymentStatus.claimed ||
                 (payment.isGuest && payment.status == PaymentStatus.due);
             final canReject = payment.status == PaymentStatus.claimed;
             final canReverse = isCollecting && payment.status.isPaidOrCovered;
             final canCover = payment.status == PaymentStatus.due;
             final hasHeldDeposit = viewModel.deposits.any(
               (d) =>
-                  d.shareId == payment.shareId &&
-                  d.state == DepositState.held,
+                  d.shareId == payment.shareId && d.state == DepositState.held,
             );
 
             return Padding(
@@ -202,8 +204,9 @@ class PeopleTabView extends StatelessWidget {
                         backgroundColor: MandliColors.amber,
                         isLoading: viewModel.isBusy,
                         onPressed: () async {
-                          final ok =
-                              await viewModel.coverWithDeposit(payment.id);
+                          final ok = await viewModel.coverWithDeposit(
+                            payment.id,
+                          );
                           if (ok && sheetContext.mounted) {
                             Navigator.of(sheetContext).pop();
                           } else if (viewModel.errorMessage != null) {
@@ -220,8 +223,9 @@ class PeopleTabView extends StatelessWidget {
                       backgroundColor: MandliColors.ink,
                       isLoading: viewModel.isBusy,
                       onPressed: () async {
-                        final ok =
-                            await viewModel.coverWithGuarantor(payment.id);
+                        final ok = await viewModel.coverWithGuarantor(
+                          payment.id,
+                        );
                         if (ok && sheetContext.mounted) {
                           Navigator.of(sheetContext).pop();
                         } else if (viewModel.errorMessage != null) {
@@ -258,8 +262,9 @@ class PeopleTabView extends StatelessWidget {
                       backgroundColor: MandliColors.ink,
                       isLoading: viewModel.isBusy,
                       onPressed: () async {
-                        final ok =
-                            await viewModel.transferHost(targetMember!.id);
+                        final ok = await viewModel.transferHost(
+                          targetMember!.id,
+                        );
                         if (ok && sheetContext.mounted) {
                           Navigator.of(sheetContext).pop();
                         }
@@ -292,14 +297,15 @@ class PeopleTabView extends StatelessWidget {
     final isHost = snapshot.detail.isCurrentUserHost;
     final dueDate = snapshot.activeCycle?.dueDate ?? DateTime.now();
 
-    final sorted = snapshot.payments
-        .map((p) => CycleSharePayment(payment: p, dueDate: dueDate))
-        .toList()
-      ..sort((a, b) {
-        final cmp = a.sortPriority().compareTo(b.sortPriority());
-        if (cmp != 0) return cmp;
-        return a.payment.memberName.compareTo(b.payment.memberName);
-      });
+    final sorted =
+        snapshot.payments
+            .map((p) => CycleSharePayment(payment: p, dueDate: dueDate))
+            .toList()
+          ..sort((a, b) {
+            final cmp = a.sortPriority().compareTo(b.sortPriority());
+            if (cmp != 0) return cmp;
+            return a.payment.memberName.compareTo(b.payment.memberName);
+          });
 
     if (sorted.isEmpty) {
       return const MandliListStateView.empty(
@@ -317,7 +323,8 @@ class PeopleTabView extends StatelessWidget {
         final p = item.payment;
         final (IconData icon, Color color, String label) = _rowStatus(item);
 
-        final canTap = isHost ||
+        final canTap =
+            isHost ||
             p.proofPath != null ||
             p.reference != null ||
             p.confirmedAt != null;
@@ -367,11 +374,7 @@ class PeopleTabView extends StatelessWidget {
   (IconData, Color, String) _rowStatus(CycleSharePayment item) {
     final p = item.payment;
     if (p.status == PaymentStatus.coveredDeposit) {
-      return (
-        Icons.shield_rounded,
-        MandliColors.jade,
-        'Covered by deposit',
-      );
+      return (Icons.shield_rounded, MandliColors.jade, 'Covered by deposit');
     }
     if (p.status == PaymentStatus.coveredGuarantor) {
       return (

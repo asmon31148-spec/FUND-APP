@@ -55,23 +55,26 @@ class LedgerTabView extends StatelessWidget {
                     separatorBuilder: (_, _) => const Divider(),
                     itemBuilder: (context, idx) {
                       final d = deposits[idx];
-                      final (IconData icon, Color color, String label) =
-                          switch (d.state) {
+                      final (
+                        IconData icon,
+                        Color color,
+                        String label,
+                      ) = switch (d.state) {
                         DepositState.held => (
-                            Icons.shield_outlined,
-                            MandliColors.plum,
-                            'Held',
-                          ),
+                          Icons.shield_outlined,
+                          MandliColors.plum,
+                          'Held',
+                        ),
                         DepositState.applied => (
-                            Icons.shield_rounded,
-                            MandliColors.amber,
-                            'Applied to late share',
-                          ),
+                          Icons.shield_rounded,
+                          MandliColors.amber,
+                          'Applied to late share',
+                        ),
                         DepositState.returned => (
-                            Icons.check_circle_rounded,
-                            MandliColors.jade,
-                            'Returned',
-                          ),
+                          Icons.check_circle_rounded,
+                          MandliColors.jade,
+                          'Returned',
+                        ),
                       };
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 10),
@@ -136,8 +139,9 @@ class LedgerTabView extends StatelessWidget {
       );
     }
 
-    final heldCount =
-        deposits.where((d) => d.state == DepositState.held).length;
+    final heldCount = deposits
+        .where((d) => d.state == DepositState.held)
+        .length;
     final heldTotalPaise = deposits
         .where((d) => d.state == DepositState.held)
         .fold<int>(0, (sum, d) => sum + d.amountPaise);
@@ -252,70 +256,66 @@ class LedgerTabView extends StatelessWidget {
   (IconData, Color, String) _describe(AuditEntry entry) {
     return switch (entry.action) {
       'payment_confirmed' => (
-          Icons.check_circle_rounded,
-          MandliColors.jade,
-          'Payment confirmed',
-        ),
+        Icons.check_circle_rounded,
+        MandliColors.jade,
+        'Payment confirmed',
+      ),
       'payment_claimed' => (
-          Icons.more_horiz_rounded,
-          MandliColors.amber,
-          'Payment claimed',
-        ),
+        Icons.more_horiz_rounded,
+        MandliColors.amber,
+        'Payment claimed',
+      ),
       'payment_rejected' => (
-          Icons.cancel_rounded,
-          MandliColors.red,
-          'Claim rejected',
-        ),
+        Icons.cancel_rounded,
+        MandliColors.red,
+        'Claim rejected',
+      ),
       'payment_reversed' => (
-          Icons.undo_rounded,
-          MandliColors.red,
-          'Entry reversed',
-        ),
-      'fund_started' => (
-          Icons.lock_rounded,
-          MandliColors.plum,
-          'Fund started',
-        ),
+        Icons.undo_rounded,
+        MandliColors.red,
+        'Entry reversed',
+      ),
+      'fund_started' => (Icons.lock_rounded, MandliColors.plum, 'Fund started'),
       'draw_completed' => (
-          Icons.casino_rounded,
-          MandliColors.plum,
-          'Draw completed',
-        ),
+        Icons.casino_rounded,
+        MandliColors.plum,
+        'Draw completed',
+      ),
       'guarantor_accepted' => (
-          Icons.verified_user_rounded,
-          MandliColors.jade,
-          'Guarantor accepted',
-        ),
+        Icons.verified_user_rounded,
+        MandliColors.jade,
+        'Guarantor accepted',
+      ),
       'payout_recorded' => (
-          Icons.payments_rounded,
-          MandliColors.jade,
-          'Payout recorded',
-        ),
+        Icons.payments_rounded,
+        MandliColors.jade,
+        'Payout recorded',
+      ),
       'payout_acknowledged' => (
-          Icons.check_circle_rounded,
-          MandliColors.jade,
-          'Payout acknowledged',
-        ),
+        Icons.check_circle_rounded,
+        MandliColors.jade,
+        'Payout acknowledged',
+      ),
       'payment_covered_deposit' => (
-          Icons.shield_rounded,
-          MandliColors.amber,
-          'Covered by deposit',
-        ),
+        Icons.shield_rounded,
+        MandliColors.amber,
+        'Covered by deposit',
+      ),
       'payment_covered_guarantor' => (
-          Icons.verified_user_rounded,
-          MandliColors.plum,
-          'Covered by guarantor',
-        ),
+        Icons.verified_user_rounded,
+        MandliColors.plum,
+        'Covered by guarantor',
+      ),
       'deposit_returned' => (
-          Icons.assignment_return_rounded,
-          MandliColors.jade,
-          'Deposit returned',
-        ),
+        Icons.assignment_return_rounded,
+        MandliColors.jade,
+        'Deposit returned',
+      ),
       _ => (
-          Icons.receipt_long_rounded,
-          MandliColors.plum,
-          entry.action.replaceAll('_', ' '),
-        ),
+        Icons.receipt_long_rounded,
+        MandliColors.plum,
+        entry.action.replaceAll('_', ' '),
+      ),
     };
   }
 }

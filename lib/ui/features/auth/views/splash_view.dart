@@ -46,11 +46,7 @@ class _SplashViewState extends State<SplashView>
             gradient: RadialGradient(
               center: Alignment(0, -0.15),
               radius: 1.05,
-              colors: [
-                Color(0xFF0A3A27),
-                Color(0xFF041F15),
-                Color(0xFF02100B),
-              ],
+              colors: [Color(0xFF0A3A27), Color(0xFF041F15), Color(0xFF02100B)],
             ),
           ),
           child: SafeArea(
@@ -177,8 +173,9 @@ class _SplashViewState extends State<SplashView>
                             child: LinearProgressIndicator(
                               value: t,
                               minHeight: 5,
-                              backgroundColor:
-                                  Colors.white.withValues(alpha: 0.14),
+                              backgroundColor: Colors.white.withValues(
+                                alpha: 0.14,
+                              ),
                               valueColor: const AlwaysStoppedAnimation<Color>(
                                 Color(0xFF39F3A3),
                               ),
@@ -240,11 +237,7 @@ class _FloatingBadge extends StatelessWidget {
               ),
             ],
           ),
-          child: Icon(
-            icon,
-            size: 20,
-            color: const Color(0xFF6FFFC0),
-          ),
+          child: Icon(icon, size: 20, color: const Color(0xFF6FFFC0)),
         ),
       ),
     );
@@ -263,11 +256,7 @@ class _OrbitGlowPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.6
       ..shader = const LinearGradient(
-        colors: [
-          Color(0x1139F3A3),
-          Color(0xFF39F3A3),
-          Color(0x2239F3A3),
-        ],
+        colors: [Color(0x1139F3A3), Color(0xFF39F3A3), Color(0x2239F3A3)],
       ).createShader(rect);
 
     canvas.drawOval(rect, paint);

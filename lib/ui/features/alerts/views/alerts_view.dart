@@ -66,82 +66,83 @@ class _AlertsViewState extends State<AlertsView> {
                     message: 'Loading alerts...',
                   )
                 : _errorMessage != null
-                    ? MandliListStateView.error(
-                        message: _errorMessage!,
-                        onRetry: _load,
-                      )
-                    : _alerts.isEmpty
-                        ? const MandliListStateView.empty(
-                            icon: Icons.notifications_none_rounded,
-                            title: 'No alerts yet',
-                            message:
-                                'Payment reminders and draw updates will appear here.',
-                          )
-                    : RefreshIndicator(
-                        onRefresh: _load,
-                        child: ListView.separated(
-                          itemCount: _alerts.length,
-                          separatorBuilder: (_, _) => const Divider(),
-                          itemBuilder: (context, index) {
-                            final alert = _alerts[index];
-                            return InkWell(
-                              onTap: () async {
-                                if (!alert.isRead) {
-                                  await widget.protectionRepository
-                                      .markAlertRead(alert.id);
-                                  await _load();
-                                }
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 14,
-                                ),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Icon(
-                                      alert.isRead
-                                          ? Icons.notifications_none_rounded
-                                          : Icons.notifications_active_rounded,
-                                      size: 22,
-                                      color: alert.isRead
-                                          ? MandliColors.mutedText
-                                          : MandliColors.plum,
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            alert.title,
-                                            style: MandliTheme.bodyStyle(
-                                              fontSize: 16,
-                                              fontWeight: alert.isRead
-                                                  ? FontWeight.w400
-                                                  : FontWeight.w600,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            alert.body,
-                                            style: MandliTheme.bodyStyle(
-                                              fontSize: 14,
-                                              color: MandliColors.mutedText,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
+                ? MandliListStateView.error(
+                    message: _errorMessage!,
+                    onRetry: _load,
+                  )
+                : _alerts.isEmpty
+                ? const MandliListStateView.empty(
+                    icon: Icons.notifications_none_rounded,
+                    title: 'No alerts yet',
+                    message:
+                        'Payment reminders and draw updates will appear here.',
+                  )
+                : RefreshIndicator(
+                    onRefresh: _load,
+                    child: ListView.separated(
+                      itemCount: _alerts.length,
+                      separatorBuilder: (_, _) => const Divider(),
+                      itemBuilder: (context, index) {
+                        final alert = _alerts[index];
+                        return InkWell(
+                          onTap: () async {
+                            if (!alert.isRead) {
+                              await widget.protectionRepository.markAlertRead(
+                                alert.id,
+                              );
+                              await _load();
+                            }
                           },
-                        ),
-                      ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  alert.isRead
+                                      ? Icons.notifications_none_rounded
+                                      : Icons.notifications_active_rounded,
+                                  size: 22,
+                                  color: alert.isRead
+                                      ? MandliColors.mutedText
+                                      : MandliColors.plum,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        alert.title,
+                                        style: MandliTheme.bodyStyle(
+                                          fontSize: 16,
+                                          fontWeight: alert.isRead
+                                              ? FontWeight.w400
+                                              : FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        alert.body,
+                                        style: MandliTheme.bodyStyle(
+                                          fontSize: 14,
+                                          color: MandliColors.mutedText,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
           ),
         ),
       ),

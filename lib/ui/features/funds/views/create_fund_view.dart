@@ -224,8 +224,7 @@ class _CreateFundViewState extends State<CreateFundView> {
                     decoration: const InputDecoration(
                       labelText: 'Total duration in days',
                       hintText: '180',
-                      helperText:
-                          'Example: 180 days (6 months) ÷ 5 members = every 36 days',
+                      helperText: 'Example: 180 days (6 months) ÷ 5 members = every 36 days',
                     ),
                   ),
                   const SizedBox(height: 16),

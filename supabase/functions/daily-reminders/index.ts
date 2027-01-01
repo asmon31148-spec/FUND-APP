@@ -1,12 +1,41 @@
 // Supabase Edge Function: daily-reminders
-// Invoke via Supabase Scheduled Job (pg_cron or external cron) daily at 10:00 IST (04:30 UTC).
-// Calls public.run_daily_reminders(), which is idempotent via notifications.dedup_key.
+// Requires Authorization: Bearer <CRON_SECRET> (constant-time comparison).
+// Calls public.run_daily_reminders(), which is restricted to service_role and idempotent via dedup_key.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+function timingSafeEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const ab = enc.encode(a);
+  const bb = enc.encode(b);
+  if (ab.length !== bb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < ab.length; i++) {
+    diff |= ab[i] ^ bb[i];
+  }
+  return diff === 0;
+}
 
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') {
     return new Response('Method not allowed', { status: 405 });
+  }
+
+  const cronSecret = Deno.env.get('CRON_SECRET') ?? '';
+  if (!cronSecret) {
+    return new Response(
+      JSON.stringify({ error: 'CRON_SECRET is not configured' }),
+      { status: 500, headers: { 'Content-Type': 'application/json' } },
+    );
+  }
+
+  const authHeader = req.headers.get('authorization') ?? '';
+  const expected = `Bearer ${cronSecret}`;
+  if (!timingSafeEqual(authHeader, expected)) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';

@@ -6,29 +6,29 @@ import 'package:material_ui/material_ui.dart';
 /// Shared empty, loading, and error states for every list screen (Section 04).
 class MandliListStateView extends StatelessWidget {
   const MandliListStateView.loading({super.key, this.message = 'Loading...'})
-      : icon = Icons.hourglass_top_rounded,
-        isLoading = true,
-        isError = false,
-        onRetry = null,
-        title = message;
+    : icon = Icons.hourglass_top_rounded,
+      isLoading = true,
+      isError = false,
+      onRetry = null,
+      title = message;
 
   const MandliListStateView.empty({
     super.key,
     required this.icon,
     required this.title,
     required this.message,
-  })  : isLoading = false,
-        isError = false,
-        onRetry = null;
+  }) : isLoading = false,
+       isError = false,
+       onRetry = null;
 
   const MandliListStateView.error({
     super.key,
     required this.message,
     required this.onRetry,
     this.title = 'Could not load',
-  })  : icon = Icons.cloud_off_rounded,
-        isLoading = false,
-        isError = true;
+  }) : icon = Icons.cloud_off_rounded,
+       isLoading = false,
+       isError = true;
 
   final IconData icon;
   final String title;
@@ -96,11 +96,7 @@ class MandliListStateView extends StatelessWidget {
 
 /// Offline / connection warning banner shown when a network request fails.
 class MandliOfflineBanner extends StatelessWidget {
-  const MandliOfflineBanner({
-    super.key,
-    required this.message,
-    this.onRetry,
-  });
+  const MandliOfflineBanner({super.key, required this.message, this.onRetry});
 
   final String message;
   final VoidCallback? onRetry;
@@ -125,10 +121,7 @@ class MandliOfflineBanner extends StatelessWidget {
             ),
           ),
           if (onRetry != null)
-            TextButton(
-              onPressed: onRetry,
-              child: const Text('Retry'),
-            ),
+            TextButton(onPressed: onRetry, child: const Text('Retry')),
         ],
       ),
     );

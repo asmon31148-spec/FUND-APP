@@ -62,10 +62,7 @@ void main() {
     );
 
     deposits = await protectionRepo.listDeposits(created.fundId);
-    expect(
-      deposits.where((d) => d.state == DepositState.applied).length,
-      1,
-    );
+    expect(deposits.where((d) => d.state == DepositState.applied).length, 1);
     snap = await ledgerRepo.getFundLedger(created.fundId);
     expect(
       snap.payments.firstWhere((p) => p.id == riyaPay.id).status,
@@ -118,7 +115,13 @@ void main() {
     final snap = await ledgerRepo.getFundLedger(created.fundId);
     final dueDate = snap.activeCycle!.dueDate;
     // 1 day late in IST (e.g. dueDate + 1 day at 12:00 IST == 06:30 UTC)
-    final oneDayLateUtc = DateTime.utc(dueDate.year, dueDate.month, dueDate.day + 1, 6, 30);
+    final oneDayLateUtc = DateTime.utc(
+      dueDate.year,
+      dueDate.month,
+      dueDate.day + 1,
+      6,
+      30,
+    );
 
     final firstRun = await protectionRepo.runDailyReminders(
       fundId: created.fundId,

@@ -18,8 +18,9 @@ abstract final class MandliTheme {
       color: color,
       letterSpacing: -0.35,
       height: 1.25,
-      fontFeatures:
-          tabularFigures ? const [FontFeature.tabularFigures()] : null,
+      fontFeatures: tabularFigures
+          ? const [FontFeature.tabularFigures()]
+          : null,
     );
   }
 
@@ -53,10 +54,7 @@ abstract final class MandliTheme {
         fontWeight: FontWeight.w600,
         color: MandliColors.surface,
       ),
-      labelMedium: bodyStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-      ),
+      labelMedium: bodyStyle(fontSize: 13, fontWeight: FontWeight.w600),
       labelSmall: bodyStyle(
         fontSize: 12,
         fontWeight: FontWeight.w500,

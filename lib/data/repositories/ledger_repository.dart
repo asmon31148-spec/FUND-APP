@@ -40,10 +40,7 @@ abstract interface class LedgerRepository {
     required String reason,
   });
 
-  Future<String> runDraw({
-    required String fundId,
-    required String cycleId,
-  });
+  Future<String> runDraw({required String fundId, required String cycleId});
 
   Future<void> acceptGuarantor({
     required String fundId,
@@ -106,8 +103,7 @@ class SupabaseLedgerRepository implements LedgerRepository {
         dueDate: DateTime.parse(r['due_date'] as String),
         status: CycleStatus.fromString(r['status'] as String),
       );
-    }).toList()
-      ..sort((a, b) => a.number.compareTo(b.number));
+    }).toList()..sort((a, b) => a.number.compareTo(b.number));
 
     FundCycle? activeCycle;
     if (cycleId != null) {
@@ -161,31 +157,33 @@ class SupabaseLedgerRepository implements LedgerRepository {
       final drawRows = cycleData[2] as List<Map<String, dynamic>>;
       final payoutRows = cycleData[3] as List<Map<String, dynamic>>;
 
-      payments = payRows.map((raw) {
-        final r = raw as Map<String, dynamic>;
-        final share = r['shares'] as Map<String, dynamic>?;
-        final membershipId = (share?['membership_id'] as String?) ?? '';
-        final member = memberMap[membershipId];
+      payments = payRows
+          .map((raw) {
+            final r = raw as Map<String, dynamic>;
+            final share = r['shares'] as Map<String, dynamic>?;
+            final membershipId = (share?['membership_id'] as String?) ?? '';
+            final member = memberMap[membershipId];
 
-        return SharePayment(
-          id: r['id'] as String,
-          fundId: r['fund_id'] as String,
-          cycleId: r['cycle_id'] as String,
-          shareId: r['share_id'] as String,
-          membershipId: membershipId,
-          memberName: member?.displayName ?? 'Member',
-          memberUserId: member?.userId,
-          isGuest: member?.isGuest ?? true,
-          status: PaymentStatus.fromString(r['status'] as String),
-          source: (r['source'] as String?) ?? 'member',
-          reference: r['reference'] as String?,
-          proofPath: r['proof_path'] as String?,
-          rejectionReason: r['rejection_reason'] as String?,
-          confirmedAt: r['confirmed_at'] != null
-              ? DateTime.parse(r['confirmed_at'] as String)
-              : null,
-        );
-      }).toList(growable: false);
+            return SharePayment(
+              id: r['id'] as String,
+              fundId: r['fund_id'] as String,
+              cycleId: r['cycle_id'] as String,
+              shareId: r['share_id'] as String,
+              membershipId: membershipId,
+              memberName: member?.displayName ?? 'Member',
+              memberUserId: member?.userId,
+              isGuest: member?.isGuest ?? true,
+              status: PaymentStatus.fromString(r['status'] as String),
+              source: (r['source'] as String?) ?? 'member',
+              reference: r['reference'] as String?,
+              proofPath: r['proof_path'] as String?,
+              rejectionReason: r['rejection_reason'] as String?,
+              confirmedAt: r['confirmed_at'] != null
+                  ? DateTime.parse(r['confirmed_at'] as String)
+                  : null,
+            );
+          })
+          .toList(growable: false);
 
       eligibleSharesCount = eligibleRows.length;
 
@@ -231,23 +229,25 @@ class SupabaseLedgerRepository implements LedgerRepository {
       }
     }
 
-    final auditEntries = auditRows.map((raw) {
-      final r = raw as Map<String, dynamic>;
-      final actorId = r['actor'] as String?;
-      final afterState = r['after_state'] as Map<String, dynamic>?;
-      final reason = afterState?['reason'] as String?;
-      final ref = afterState?['reference'] as String?;
-      final summary = reason ?? (ref != null ? 'ref $ref' : null);
+    final auditEntries = auditRows
+        .map((raw) {
+          final r = raw as Map<String, dynamic>;
+          final actorId = r['actor'] as String?;
+          final afterState = r['after_state'] as Map<String, dynamic>?;
+          final reason = afterState?['reason'] as String?;
+          final ref = afterState?['reference'] as String?;
+          final summary = reason ?? (ref != null ? 'ref $ref' : null);
 
-      return AuditEntry(
-        id: r['id'] as String,
-        fundId: r['fund_id'] as String,
-        action: r['action'] as String,
-        createdAt: DateTime.parse(r['created_at'] as String),
-        actorName: actorId != null ? userNameMap[actorId] : null,
-        summary: summary,
-      );
-    }).toList(growable: false);
+          return AuditEntry(
+            id: r['id'] as String,
+            fundId: r['fund_id'] as String,
+            action: r['action'] as String,
+            createdAt: DateTime.parse(r['created_at'] as String),
+            actorName: actorId != null ? userNameMap[actorId] : null,
+            summary: summary,
+          );
+        })
+        .toList(growable: false);
 
     return FundLedgerSnapshot(
       detail: detail,
@@ -265,6 +265,7 @@ class SupabaseLedgerRepository implements LedgerRepository {
   Stream<FundLedgerSnapshot> watchFundLedger(String fundId) {
     late StreamController<FundLedgerSnapshot> controller;
     RealtimeChannel? channel;
+    Timer? debounce;
 
     Future<void> emitLatest() async {
       if (controller.isClosed) return;
@@ -276,11 +277,49 @@ class SupabaseLedgerRepository implements LedgerRepository {
       }
     }
 
+    void scheduleRefresh() {
+      debounce?.cancel();
+      debounce = Timer(const Duration(milliseconds: 120), emitLatest);
+    }
+
     controller = StreamController<FundLedgerSnapshot>(
       onListen: () {
         emitLatest();
         channel = _client
             .channel('fund-ledger-$fundId')
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'funds',
+              filter: PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'id',
+                value: fundId,
+              ),
+              callback: (_) => scheduleRefresh(),
+            )
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'memberships',
+              filter: PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'fund_id',
+                value: fundId,
+              ),
+              callback: (_) => scheduleRefresh(),
+            )
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'deposits',
+              filter: PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'fund_id',
+                value: fundId,
+              ),
+              callback: (_) => scheduleRefresh(),
+            )
             .onPostgresChanges(
               event: PostgresChangeEvent.all,
               schema: 'public',
@@ -290,7 +329,7 @@ class SupabaseLedgerRepository implements LedgerRepository {
                 column: 'fund_id',
                 value: fundId,
               ),
-              callback: (_) => emitLatest(),
+              callback: (_) => scheduleRefresh(),
             )
             .onPostgresChanges(
               event: PostgresChangeEvent.all,
@@ -301,7 +340,7 @@ class SupabaseLedgerRepository implements LedgerRepository {
                 column: 'fund_id',
                 value: fundId,
               ),
-              callback: (_) => emitLatest(),
+              callback: (_) => scheduleRefresh(),
             )
             .onPostgresChanges(
               event: PostgresChangeEvent.insert,
@@ -312,7 +351,7 @@ class SupabaseLedgerRepository implements LedgerRepository {
                 column: 'fund_id',
                 value: fundId,
               ),
-              callback: (_) => emitLatest(),
+              callback: (_) => scheduleRefresh(),
             )
             .onPostgresChanges(
               event: PostgresChangeEvent.all,
@@ -323,7 +362,7 @@ class SupabaseLedgerRepository implements LedgerRepository {
                 column: 'fund_id',
                 value: fundId,
               ),
-              callback: (_) => emitLatest(),
+              callback: (_) => scheduleRefresh(),
             )
             .onPostgresChanges(
               event: PostgresChangeEvent.all,
@@ -334,17 +373,48 @@ class SupabaseLedgerRepository implements LedgerRepository {
                 column: 'fund_id',
                 value: fundId,
               ),
-              callback: (_) => emitLatest(),
+              callback: (_) => scheduleRefresh(),
             )
             .subscribe();
       },
       onCancel: () {
+        debounce?.cancel();
         channel?.unsubscribe();
         controller.close();
       },
     );
 
     return controller.stream;
+  }
+
+  static const int _maxProofBytes = 5 * 1024 * 1024;
+
+  static String? _detectImageExt(Uint8List bytes) {
+    if (bytes.length >= 3 &&
+        bytes[0] == 0xFF &&
+        bytes[1] == 0xD8 &&
+        bytes[2] == 0xFF) {
+      return 'jpg';
+    }
+    if (bytes.length >= 4 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      return 'png';
+    }
+    if (bytes.length >= 12 &&
+        bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return 'webp';
+    }
+    return null;
   }
 
   @override
@@ -358,12 +428,23 @@ class SupabaseLedgerRepository implements LedgerRepository {
   }) async {
     String? proofPath;
     if (proofBytes != null && proofBytes.isNotEmpty) {
-      final ext = (proofExt ?? 'jpg').replaceAll('.', '');
-      proofPath = '$fundId/$cycleId-$shareId.$ext';
-      await _client.storage.from('payment-proofs').uploadBinary(
+      if (proofBytes.length > _maxProofBytes) {
+        throw ArgumentError('Payment screenshot must be 5 MB or smaller.');
+      }
+      final detectedExt = _detectImageExt(proofBytes);
+      if (detectedExt == null) {
+        throw ArgumentError(
+          'Unsupported file type. Upload a JPG, PNG, or WebP image.',
+        );
+      }
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      proofPath = '$fundId/$cycleId-$shareId-$ts.$detectedExt';
+      await _client.storage
+          .from('payment-proofs')
+          .uploadBinary(
             proofPath,
             proofBytes,
-            fileOptions: const FileOptions(upsert: true),
+            fileOptions: const FileOptions(upsert: false),
           );
     }
 
@@ -372,7 +453,9 @@ class SupabaseLedgerRepository implements LedgerRepository {
       params: {
         'p_cycle_id': cycleId,
         'p_share_id': shareId,
-        'p_reference': reference.trim().isEmpty ? 'screenshot' : reference.trim(),
+        'p_reference': reference.trim().isEmpty
+            ? 'screenshot'
+            : reference.trim(),
         'p_proof_path': proofPath,
       },
     );
@@ -425,10 +508,7 @@ class SupabaseLedgerRepository implements LedgerRepository {
     required String fundId,
     required String cycleId,
   }) async {
-    return _client.rpc<String>(
-      'run_draw',
-      params: {'p_cycle_id': cycleId},
-    );
+    return _client.rpc<String>('run_draw', params: {'p_cycle_id': cycleId});
   }
 
   @override
@@ -491,7 +571,9 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
   Future<void> _ensureSeeded(String fundId, FundDetail detail) async {
     if (_cycles.containsKey(fundId) || !detail.fund.isLocked) return;
 
-    final now = DateTime.now();
+    final nowIst = DateTime.now().toUtc().add(
+      const Duration(hours: 5, minutes: 30),
+    );
     final cycles = <FundCycle>[];
     for (var i = 1; i <= detail.fund.totalCycles; i++) {
       cycles.add(
@@ -499,7 +581,7 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
           id: _nextId('cycle'),
           fundId: fundId,
           number: i,
-          dueDate: DateTime(now.year, now.month + i - 1, detail.fund.dueDay),
+          dueDate: detail.fund.computeCycleDueDate(nowIst, i),
           status: CycleStatus.collecting,
         ),
       );
@@ -532,7 +614,7 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
         id: _nextId('audit'),
         fundId: fundId,
         action: 'fund_started',
-        createdAt: now,
+        createdAt: nowIst,
         summary: '${detail.fund.totalShares} shares locked',
       ),
     ];
@@ -572,12 +654,13 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
         : List<SharePayment>.unmodifiable(
             allPayments.where((p) => p.cycleId == activeCycle!.id),
           );
-    final audit =
-        List<AuditEntry>.unmodifiable(_audit[fundId] ?? const []);
-    final activeDraw =
-        activeCycle == null ? null : _draws[fundId]?[activeCycle.id];
-    final activePayout =
-        activeCycle == null ? null : _payouts[fundId]?[activeCycle.id];
+    final audit = List<AuditEntry>.unmodifiable(_audit[fundId] ?? const []);
+    final activeDraw = activeCycle == null
+        ? null
+        : _draws[fundId]?[activeCycle.id];
+    final activePayout = activeCycle == null
+        ? null
+        : _payouts[fundId]?[activeCycle.id];
     final wonCount = _wonShareIds[fundId]?.length ?? 0;
 
     return FundLedgerSnapshot(
@@ -622,7 +705,8 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
     Uint8List? proofBytes,
     String? proofExt,
   }) async {
-    if (reference.trim().isEmpty && (proofBytes == null || proofBytes.isEmpty)) {
+    if (reference.trim().isEmpty &&
+        (proofBytes == null || proofBytes.isEmpty)) {
       throw ArgumentError('Upload a screenshot or enter a reference.');
     }
     final detail = await _fundRepository.getFundDetail(fundId);
@@ -643,10 +727,12 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
       throw StateError('Payment cannot be claimed in its current state.');
     }
 
-    final cleanedRef =
-        reference.trim().isEmpty ? 'screenshot' : reference.trim();
-    final proofPath =
-        (proofBytes != null && proofBytes.isNotEmpty) ? '$fundId/$cycleId-$shareId.jpg' : null;
+    final cleanedRef = reference.trim().isEmpty
+        ? 'screenshot'
+        : reference.trim();
+    final proofPath = (proofBytes != null && proofBytes.isNotEmpty)
+        ? '$fundId/$cycleId-$shareId.jpg'
+        : null;
 
     list[idx] = SharePayment(
       id: current.id,
@@ -860,15 +946,17 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
       throw StateError('Draw already completed for this cycle.');
     }
 
-    final cyclePayments =
-        _payments[fundId]!.where((p) => p.cycleId == cycleId).toList();
+    final cyclePayments = _payments[fundId]!
+        .where((p) => p.cycleId == cycleId)
+        .toList();
     if (cyclePayments.any((p) => !p.status.isPaidOrCovered)) {
       throw StateError('Draw is locked until every share is confirmed.');
     }
 
     final won = _wonShareIds.putIfAbsent(fundId, () => <String>{});
-    final eligible =
-        cyclePayments.where((p) => !won.contains(p.shareId)).toList();
+    final eligible = cyclePayments
+        .where((p) => !won.contains(p.shareId))
+        .toList();
     if (eligible.isEmpty) {
       throw StateError('No eligible shares remain.');
     }
@@ -878,7 +966,8 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
     final limit = (4294967296 ~/ n) * n;
     int r;
     do {
-      r = (_secureRandom.nextInt(1 << 16) << 16) |
+      r =
+          (_secureRandom.nextInt(1 << 16) << 16) |
           _secureRandom.nextInt(1 << 16);
     } while (r >= limit);
 
@@ -1073,8 +1162,9 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
     // Seed payments for the next cycle using the same shareIds
     if (cycleIdx + 1 < cycles.length) {
       final nextCycle = cycles[cycleIdx + 1];
-      final prevPayments =
-          _payments[fundId]!.where((p) => p.cycleId == cycleId).toList();
+      final prevPayments = _payments[fundId]!
+          .where((p) => p.cycleId == cycleId)
+          .toList();
       for (final prev in prevPayments) {
         _payments[fundId]!.add(
           SharePayment(
@@ -1150,7 +1240,9 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
         action: auditAction,
         createdAt: DateTime.now(),
         actorName: current.memberName,
-        summary: source == 'deposit' ? 'covered by deposit' : 'covered by guarantor',
+        summary: source == 'deposit'
+            ? 'covered by deposit'
+            : 'covered by guarantor',
       ),
     );
     await _notify(fundId);

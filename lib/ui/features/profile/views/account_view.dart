@@ -67,10 +67,7 @@ class _AccountViewState extends State<AccountView> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(
-          'Sign out?',
-          style: MandliTheme.headingStyle(fontSize: 19),
-        ),
+        title: Text('Sign out?', style: MandliTheme.headingStyle(fontSize: 19)),
         content: Text(
           'You will return to the sign-in screen.',
           style: MandliTheme.bodyStyle(fontSize: 14),
