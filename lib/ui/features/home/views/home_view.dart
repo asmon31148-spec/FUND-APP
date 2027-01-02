@@ -49,6 +49,8 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   static const Color _emeraldBright = Color(0xFF34D399);
 
   late final FundListViewModel _fundListViewModel;
+  bool _updateDialogOpen = false;
+  DateTime? _lastUpdateCheck;
 
   @override
   void initState() {
@@ -64,13 +66,25 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _fundListViewModel.reconnect();
+      final now = DateTime.now();
+      if (_lastUpdateCheck == null ||
+          now.difference(_lastUpdateCheck!) > const Duration(minutes: 5)) {
+        _checkUpdateSilently();
+      }
     }
   }
 
   Future<void> _checkUpdateSilently() async {
+    if (_updateDialogOpen) return;
+    _lastUpdateCheck = DateTime.now();
     final update = await AppUpdateService.checkForUpdate();
-    if (update == null || !mounted) return;
-    await showOrbitUpdateDialog(context, update);
+    if (update == null || !mounted || _updateDialogOpen) return;
+    _updateDialogOpen = true;
+    try {
+      await showOrbitUpdateDialog(context, update);
+    } finally {
+      _updateDialogOpen = false;
+    }
   }
 
   @override

@@ -38,7 +38,7 @@ abstract final class AppUpdateService {
             Uri.parse(_latestReleaseApi),
             headers: const {'Accept': 'application/vnd.github+json'},
           )
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode != 200) return null;
       final data = jsonDecode(response.body) as Map<String, dynamic>;
