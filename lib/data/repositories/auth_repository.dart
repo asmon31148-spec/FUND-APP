@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -18,6 +19,7 @@ abstract interface class AuthRepository {
   Future<void> signUpWithPassword(String email, String password);
   Future<void> signInPreview(String email);
   Future<UserProfile> updateDisplayName(String displayName);
+  Future<UserProfile> updateAvatar(Uint8List? bytes);
   Future<void> signOut();
 }
 
@@ -50,10 +52,14 @@ class SupabaseAuthRepository implements AuthRepository {
         (meta['display_name'] ?? meta['full_name'] ?? meta['name'] ?? '')
             .toString()
             .trim();
+    final rawAvatar = (meta['avatar_url'] ?? meta['picture'] ?? '')
+        .toString()
+        .trim();
     return UserProfile(
       id: user.id,
       email: user.email ?? '',
       displayName: rawName,
+      avatarUrl: rawAvatar.isEmpty ? null : rawAvatar,
     );
   }
 
@@ -134,6 +140,40 @@ class SupabaseAuthRepository implements AuthRepository {
     }
 
     return _mapUser(user).copyWith(displayName: cleaned);
+  }
+
+  @override
+  Future<UserProfile> updateAvatar(Uint8List? bytes) async {
+    final current = _client.auth.currentUser;
+    if (current == null) {
+      throw StateError('No active user session.');
+    }
+
+    String? avatarUrl;
+    if (bytes != null && bytes.isNotEmpty) {
+      try {
+        final ts = DateTime.now().millisecondsSinceEpoch;
+        final path = '${current.id}/avatar-$ts.jpg';
+        await _client.storage
+            .from('avatars')
+            .uploadBinary(
+              path,
+              bytes,
+              fileOptions: const FileOptions(upsert: true),
+            );
+        avatarUrl = _client.storage.from('avatars').getPublicUrl(path);
+      } catch (_) {
+        // Fallback if avatars bucket is not yet created: store compact data URI
+        avatarUrl = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+      }
+    }
+
+    final response = await _client.auth.updateUser(
+      UserAttributes(data: {'avatar_url': avatarUrl}),
+    );
+    final user = response.user ?? current;
+    return _mapUser(user)
+        .copyWith(avatarUrl: avatarUrl, clearAvatar: avatarUrl == null);
   }
 
   @override
@@ -218,6 +258,20 @@ class LocalPreviewAuthRepository implements AuthRepository {
     final cleaned = displayName.trim();
     await _prefs.setString(_keyDisplayName, cleaned);
     _currentUser = current.copyWith(displayName: cleaned);
+    _controller.add(_currentUser);
+    return _currentUser!;
+  }
+
+  @override
+  Future<UserProfile> updateAvatar(Uint8List? bytes) async {
+    final current = _currentUser;
+    if (current == null) {
+      throw StateError('No active user session.');
+    }
+    final url = (bytes == null || bytes.isEmpty)
+        ? null
+        : 'data:image/jpeg;base64,${base64Encode(bytes)}';
+    _currentUser = current.copyWith(avatarUrl: url, clearAvatar: url == null);
     _controller.add(_currentUser);
     return _currentUser!;
   }

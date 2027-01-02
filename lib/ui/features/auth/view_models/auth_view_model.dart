@@ -141,6 +141,15 @@ class AuthViewModel extends ChangeNotifier {
     return saved;
   }
 
+  Future<bool> updateAvatar(Uint8List? bytes) async {
+    var saved = false;
+    await _runAction(AuthMethodBusy.profile, () async {
+      _user = await _authRepository.updateAvatar(bytes);
+      saved = true;
+    });
+    return saved;
+  }
+
   Future<void> signOut() async {
     await _runAction(AuthMethodBusy.profile, () async {
       _magicLinkSent = false;

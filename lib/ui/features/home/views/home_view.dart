@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:mandli/data/repositories/fund_repository.dart';
 import 'package:mandli/data/repositories/ledger_repository.dart';
 import 'package:mandli/data/repositories/protection_repository.dart';
@@ -206,6 +208,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                 children: [
                   _HeroHeader(
                     userName: name,
+                    avatarUrl: widget.authViewModel.user?.avatarUrl,
                     totalPotPaise: totalPotPaise,
                     activeCount: activeCount,
                     draftCount: draftCount,
@@ -288,6 +291,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
 class _HeroHeader extends StatelessWidget {
   const _HeroHeader({
     required this.userName,
+    this.avatarUrl,
     required this.totalPotPaise,
     required this.activeCount,
     required this.draftCount,
@@ -296,6 +300,7 @@ class _HeroHeader extends StatelessWidget {
   });
 
   final String userName;
+  final String? avatarUrl;
   final int totalPotPaise;
   final int activeCount;
   final int draftCount;
@@ -381,13 +386,16 @@ class _HeroHeader extends StatelessWidget {
                         child: CircleAvatar(
                           radius: 18,
                           backgroundColor: MandliColors.plum,
-                          child: Text(
-                            initial,
-                            style: MandliTheme.headingStyle(
-                              fontSize: 15,
-                              color: MandliColors.surface,
-                            ),
-                          ),
+                          backgroundImage: _avatarImageProvider(avatarUrl),
+                          child: _avatarImageProvider(avatarUrl) == null
+                              ? Text(
+                                  initial,
+                                  style: MandliTheme.headingStyle(
+                                    fontSize: 15,
+                                    color: MandliColors.surface,
+                                  ),
+                                )
+                              : null,
                         ),
                       ),
                     ),
@@ -512,6 +520,21 @@ class _HeroHeader extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static ImageProvider? _avatarImageProvider(String? url) {
+    if (url == null || url.isEmpty) return null;
+    if (url.startsWith('data:image/')) {
+      final idx = url.indexOf('base64,');
+      if (idx != -1) {
+        try {
+          return MemoryImage(base64Decode(url.substring(idx + 7)));
+        } catch (_) {
+          return null;
+        }
+      }
+    }
+    return NetworkImage(url);
   }
 }
 
