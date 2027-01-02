@@ -43,6 +43,12 @@ abstract interface class LedgerRepository {
 
   Future<String> runDraw({required String fundId, required String cycleId});
 
+  Future<String> redrawCycle({
+    required String fundId,
+    required String cycleId,
+    String reason = 'Winner declined',
+  });
+
   Future<void> acceptGuarantor({
     required String fundId,
     required String cycleId,
@@ -170,6 +176,7 @@ class SupabaseLedgerRepository implements LedgerRepository {
     CycleDraw? activeDraw;
     CyclePayout? activePayout;
     var eligibleSharesCount = 0;
+    var declinedDraws = <DeclinedDrawInfo>[];
 
     if (activeCycle != null) {
       final cycleData = await Future.wait<dynamic>([
@@ -269,6 +276,26 @@ class SupabaseLedgerRepository implements LedgerRepository {
               : null,
         );
       }
+      try {
+        final declinedRows = await _client
+            .from('declined_draws')
+            .select()
+            .eq('cycle_id', activeCycle.id)
+            .order('created_at');
+        declinedDraws = (declinedRows as List<dynamic>)
+            .map((raw) {
+              final r = raw as Map<String, dynamic>;
+              final membershipId = r['membership_id'] as String;
+              final member = memberMap[membershipId];
+              return DeclinedDrawInfo(
+                shareId: r['share_id'] as String,
+                memberName: member?.displayName ?? 'Member',
+                reason: (r['reason'] as String?) ?? 'Winner declined',
+                createdAt: DateTime.parse(r['created_at'] as String),
+              );
+            })
+            .toList(growable: false);
+      } catch (_) {}
     }
 
     final auditEntries = auditRows
@@ -301,6 +328,7 @@ class SupabaseLedgerRepository implements LedgerRepository {
       activePayout: activePayout,
       eligibleSharesCount: eligibleSharesCount,
       pendingEditRequest: pendingEditRequest,
+      declinedDraws: declinedDraws,
     );
   }
 
@@ -411,6 +439,17 @@ class SupabaseLedgerRepository implements LedgerRepository {
               event: PostgresChangeEvent.all,
               schema: 'public',
               table: 'shares',
+              filter: PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'fund_id',
+                value: fundId,
+              ),
+              callback: (_) => scheduleRefresh(),
+            )
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'declined_draws',
               filter: PostgresChangeFilter(
                 type: PostgresChangeFilterType.eq,
                 column: 'fund_id',
@@ -584,6 +623,18 @@ class SupabaseLedgerRepository implements LedgerRepository {
   }
 
   @override
+  Future<String> redrawCycle({
+    required String fundId,
+    required String cycleId,
+    String reason = 'Winner declined',
+  }) async {
+    return _client.rpc<String>(
+      'redraw_cycle',
+      params: {'p_cycle_id': cycleId, 'p_reason': reason.trim()},
+    );
+  }
+
+  @override
   Future<void> acceptGuarantor({
     required String fundId,
     required String cycleId,
@@ -667,6 +718,7 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
   final Map<String, Set<String>> _wonShareIds = {};
   final Map<String, Map<String, CycleDraw>> _draws = {};
   final Map<String, Map<String, CyclePayout>> _payouts = {};
+  final Map<String, Map<String, List<DeclinedDrawInfo>>> _declinedDraws = {};
   final Map<String, FundEditRequest> _pendingEdits = {};
   final Map<String, StreamController<FundLedgerSnapshot>> _controllers = {};
   final Random _secureRandom = Random.secure();
@@ -779,6 +831,11 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
       activePayout: activePayout,
       eligibleSharesCount: detail.fund.totalShares - wonCount,
       pendingEditRequest: _pendingEdits[fundId],
+      declinedDraws: activeCycle == null
+          ? const []
+          : List.unmodifiable(
+              _declinedDraws[fundId]?[activeCycle.id] ?? const [],
+            ),
     );
   }
 
@@ -1123,6 +1180,108 @@ class LocalPreviewLedgerRepository implements LedgerRepository {
     );
     await _notify(fundId);
     return winner.shareId;
+  }
+
+  @override
+  Future<String> redrawCycle({
+    required String fundId,
+    required String cycleId,
+    String reason = 'Winner declined',
+  }) async {
+    final detail = await _fundRepository.getFundDetail(fundId);
+    if (!detail.isCurrentUserHost) {
+      throw StateError('Only host or co-host can redraw.');
+    }
+    final cycles = _cycles[fundId]!;
+    final cycleIdx = cycles.indexWhere((c) => c.id == cycleId);
+    if (cycleIdx == -1) throw StateError('Cycle not found.');
+    final cycle = cycles[cycleIdx];
+    final currentDraw = _draws[fundId]?[cycleId];
+    if (cycle.status != CycleStatus.drawn || currentDraw == null) {
+      throw StateError('Redraw is only available after a draw.');
+    }
+    final currentPayout = _payouts[fundId]?[cycleId];
+    if (currentPayout?.isHostMarked == true) {
+      throw StateError('Cannot redraw after payout has been recorded.');
+    }
+
+    final declinedList = _declinedDraws
+        .putIfAbsent(fundId, () => {})
+        .putIfAbsent(cycleId, () => []);
+    declinedList.add(
+      DeclinedDrawInfo(
+        shareId: currentDraw.winnerShareId,
+        memberName: currentDraw.winnerName,
+        reason: reason.trim().isEmpty ? 'Winner declined' : reason.trim(),
+        createdAt: DateTime.now(),
+      ),
+    );
+    final declinedShareIds = declinedList.map((d) => d.shareId).toSet();
+
+    final won = _wonShareIds.putIfAbsent(fundId, () => <String>{});
+    won.remove(currentDraw.winnerShareId);
+
+    final cyclePayments = _payments[fundId]!
+        .where((p) => p.cycleId == cycleId)
+        .toList();
+    final eligible = cyclePayments
+        .where(
+          (p) =>
+              !won.contains(p.shareId) && !declinedShareIds.contains(p.shareId),
+        )
+        .toList();
+    if (eligible.isEmpty) {
+      // Restore previous draw if no one else is left
+      won.add(currentDraw.winnerShareId);
+      declinedList.removeLast();
+      throw StateError(
+        'No other eligible shares remain to redraw in this cycle.',
+      );
+    }
+
+    final n = eligible.length;
+    final limit = (4294967296 ~/ n) * n;
+    int r;
+    do {
+      r =
+          (_secureRandom.nextInt(1 << 16) << 16) |
+          _secureRandom.nextInt(1 << 16);
+    } while (r >= limit);
+
+    final newWinner = eligible[r % n];
+    won.add(newWinner.shareId);
+
+    _draws[fundId]![cycleId] = CycleDraw(
+      id: _nextId('draw'),
+      fundId: fundId,
+      cycleId: cycleId,
+      winnerShareId: newWinner.shareId,
+      winnerMembershipId: newWinner.membershipId,
+      winnerName: newWinner.memberName,
+      winnerUserId: newWinner.memberUserId,
+      winnerIsGuest: newWinner.isGuest,
+      eligibleCount: n,
+      drawnAt: DateTime.now(),
+    );
+    _payouts[fundId]![cycleId] = CyclePayout(
+      id: _nextId('payout'),
+      fundId: fundId,
+      cycleId: cycleId,
+      amountPaise: detail.fund.potPaise,
+    );
+    _audit[fundId]!.insert(
+      0,
+      AuditEntry(
+        id: _nextId('audit'),
+        fundId: fundId,
+        action: 'draw_declined_redraw',
+        createdAt: DateTime.now(),
+        actorName: newWinner.memberName,
+        summary: '${currentDraw.winnerName} declined · Cycle ${cycle.number}',
+      ),
+    );
+    await _notify(fundId);
+    return newWinner.shareId;
   }
 
   @override

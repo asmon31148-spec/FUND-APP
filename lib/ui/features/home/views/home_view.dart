@@ -41,7 +41,7 @@ class HomeView extends StatefulWidget {
   State<HomeView> createState() => _HomeViewState();
 }
 
-class _HomeViewState extends State<HomeView> {
+class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   static const Color _heroDark = Color(0xFF042B1D);
   static const Color _heroMid = Color(0xFF0B4D34);
   static const Color _heroLight = Color(0xFF13734E);
@@ -53,10 +53,18 @@ class _HomeViewState extends State<HomeView> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _fundListViewModel = FundListViewModel(
       fundRepository: widget.fundRepository,
-    )..loadFunds();
+    )..startWatching();
     _checkUpdateSilently();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _fundListViewModel.reconnect();
+    }
   }
 
   Future<void> _checkUpdateSilently() async {
@@ -67,6 +75,7 @@ class _HomeViewState extends State<HomeView> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _fundListViewModel.dispose();
     super.dispose();
   }

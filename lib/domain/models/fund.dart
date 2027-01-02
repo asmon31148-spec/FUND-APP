@@ -164,6 +164,28 @@ class Fund {
     );
     return base.add(Duration(days: clamped));
   }
+
+  /// Exact start & end dates for draw cycle `cycleNumber` (1..totalShares),
+  /// ending on the exact fund end date (`start + effectiveDurationDays`).
+  ({DateTime start, DateTime end}) computeDrawCycleRange(
+    DateTime startIstDate,
+    int cycleNumber,
+  ) {
+    final base = DateTime(
+      startIstDate.year,
+      startIstDate.month,
+      startIstDate.day,
+    );
+    final startOffset =
+        (((cycleNumber - 1) * effectiveDurationDays) / totalShares).round();
+    final endOffset = cycleNumber >= totalShares
+        ? effectiveDurationDays
+        : ((cycleNumber * effectiveDurationDays) / totalShares).round();
+    return (
+      start: base.add(Duration(days: startOffset)),
+      end: base.add(Duration(days: endOffset)),
+    );
+  }
 }
 
 /// Pure helpers for building & validating UPI Pay Bridge deep links.

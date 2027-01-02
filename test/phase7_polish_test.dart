@@ -66,6 +66,13 @@ class _OfflineLedgerRepository implements LedgerRepository {
       throw StateError('Offline');
 
   @override
+  Future<String> redrawCycle({
+    required String fundId,
+    required String cycleId,
+    String reason = 'Winner declined',
+  }) => throw StateError('Offline');
+
+  @override
   Future<void> acceptGuarantor({
     required String fundId,
     required String cycleId,

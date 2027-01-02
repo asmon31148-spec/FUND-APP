@@ -215,6 +215,20 @@ class FundEditRequest {
   final DateTime createdAt;
 }
 
+class DeclinedDrawInfo {
+  const DeclinedDrawInfo({
+    required this.shareId,
+    required this.memberName,
+    required this.reason,
+    required this.createdAt,
+  });
+
+  final String shareId;
+  final String memberName;
+  final String reason;
+  final DateTime createdAt;
+}
+
 class FundLedgerSnapshot {
   const FundLedgerSnapshot({
     required this.detail,
@@ -226,6 +240,7 @@ class FundLedgerSnapshot {
     this.activePayout,
     this.eligibleSharesCount = 0,
     this.pendingEditRequest,
+    this.declinedDraws = const [],
   });
 
   final FundDetail detail;
@@ -237,6 +252,7 @@ class FundLedgerSnapshot {
   final CyclePayout? activePayout;
   final int eligibleSharesCount;
   final FundEditRequest? pendingEditRequest;
+  final List<DeclinedDrawInfo> declinedDraws;
 
   int get confirmedCount =>
       payments.where((p) => p.status.isPaidOrCovered).length;

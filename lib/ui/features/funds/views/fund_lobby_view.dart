@@ -18,11 +18,56 @@ class FundLobbyView extends StatefulWidget {
   State<FundLobbyView> createState() => _FundLobbyViewState();
 }
 
-class _FundLobbyViewState extends State<FundLobbyView> {
+class _FundLobbyViewState extends State<FundLobbyView>
+    with WidgetsBindingObserver {
+  MembershipStatus? _lastKnownStatus;
+  bool _autoAdvancing = false;
+
   @override
   void initState() {
     super.initState();
-    widget.viewModel.load();
+    WidgetsBinding.instance.addObserver(this);
+    widget.viewModel.addListener(_onLobbyChanged);
+    widget.viewModel.startWatching();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    widget.viewModel.removeListener(_onLobbyChanged);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      widget.viewModel.reconnect();
+    }
+  }
+
+  void _onLobbyChanged() {
+    final detail = widget.viewModel.detail;
+    if (detail == null || !mounted) return;
+
+    final status = detail.currentMember?.status;
+    if (_lastKnownStatus == MembershipStatus.pending &&
+        status == MembershipStatus.approved) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Your join request was approved!')),
+        );
+    }
+    _lastKnownStatus = status;
+
+    if (detail.fund.isLocked && !_autoAdvancing) {
+      _autoAdvancing = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          Navigator.of(context).pop(true);
+        }
+      });
+    }
   }
 
   void _showRoleSheet(FundMember member) {
@@ -673,7 +718,8 @@ class _MemberRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sharesLabel = member.effectiveShares == 2 ? '2 shares' : '1 share';
+    final shareCount = member.effectiveShares;
+    final sharesLabel = shareCount == 1 ? '1 share' : '$shareCount shares';
     final roleLabel = switch (member.role) {
       FundRole.host => 'Host',
       FundRole.coHost => 'Co-host',

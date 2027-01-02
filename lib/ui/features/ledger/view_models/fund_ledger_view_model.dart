@@ -311,6 +311,19 @@ class FundLedgerViewModel extends ChangeNotifier {
     );
   }
 
+  Future<bool> redrawCycle(
+    String cycleId, {
+    String reason = 'Winner declined',
+  }) async {
+    return _runAction(
+      () => _ledgerRepository.redrawCycle(
+        fundId: fundId,
+        cycleId: cycleId,
+        reason: reason,
+      ),
+    );
+  }
+
   Future<bool> acceptGuarantor(String cycleId) async {
     return _runAction(
       () => _ledgerRepository.acceptGuarantor(fundId: fundId, cycleId: cycleId),

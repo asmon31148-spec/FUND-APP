@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -9,7 +10,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// Contract for Phase 3 fund creation, invites, joining, guests, and start.
 abstract interface class FundRepository {
   Future<List<Fund>> listMyFunds();
+  Stream<List<Fund>> watchMyFunds();
   Future<FundDetail> getFundDetail(String fundId);
+  Stream<FundDetail> watchFundDetail(String fundId);
 
   Future<({String fundId, String inviteCode})> createFund({
     required String name,
@@ -457,6 +460,137 @@ class SupabaseFundRepository implements FundRepository {
     return _client.storage.from('upi-qrs').createSignedUrl(qrPath, 300);
   }
 
+  @override
+  Stream<List<Fund>> watchMyFunds() {
+    late StreamController<List<Fund>> controller;
+    RealtimeChannel? channel;
+    Timer? debounce;
+
+    Future<void> emitLatest() async {
+      if (controller.isClosed) return;
+      try {
+        final list = await listMyFunds();
+        if (!controller.isClosed) controller.add(list);
+      } catch (e, st) {
+        if (!controller.isClosed) controller.addError(e, st);
+      }
+    }
+
+    void scheduleRefresh() {
+      debounce?.cancel();
+      debounce = Timer(const Duration(milliseconds: 120), emitLatest);
+    }
+
+    controller = StreamController<List<Fund>>(
+      onListen: () {
+        emitLatest();
+        channel = _client
+            .channel('my-funds-${_uid.isEmpty ? 'anon' : _uid}')
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'funds',
+              callback: (_) => scheduleRefresh(),
+            )
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'memberships',
+              callback: (_) => scheduleRefresh(),
+            )
+            .subscribe((status, [error]) {
+              if (status == RealtimeSubscribeStatus.channelError ||
+                  status == RealtimeSubscribeStatus.timedOut) {
+                scheduleRefresh();
+              }
+            });
+      },
+      onCancel: () {
+        debounce?.cancel();
+        channel?.unsubscribe();
+        controller.close();
+      },
+    );
+
+    return controller.stream;
+  }
+
+  @override
+  Stream<FundDetail> watchFundDetail(String fundId) {
+    late StreamController<FundDetail> controller;
+    RealtimeChannel? channel;
+    Timer? debounce;
+
+    Future<void> emitLatest() async {
+      if (controller.isClosed) return;
+      try {
+        final detail = await getFundDetail(fundId);
+        if (!controller.isClosed) controller.add(detail);
+      } catch (e, st) {
+        if (!controller.isClosed) controller.addError(e, st);
+      }
+    }
+
+    void scheduleRefresh() {
+      debounce?.cancel();
+      debounce = Timer(const Duration(milliseconds: 120), emitLatest);
+    }
+
+    controller = StreamController<FundDetail>(
+      onListen: () {
+        emitLatest();
+        channel = _client
+            .channel('fund-lobby-$fundId')
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'funds',
+              filter: PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'id',
+                value: fundId,
+              ),
+              callback: (_) => scheduleRefresh(),
+            )
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'memberships',
+              filter: PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'fund_id',
+                value: fundId,
+              ),
+              callback: (_) => scheduleRefresh(),
+            )
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'shares',
+              filter: PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'fund_id',
+                value: fundId,
+              ),
+              callback: (_) => scheduleRefresh(),
+            )
+            .subscribe((status, [error]) {
+              if (status == RealtimeSubscribeStatus.channelError ||
+                  status == RealtimeSubscribeStatus.timedOut) {
+                scheduleRefresh();
+              }
+            });
+      },
+      onCancel: () {
+        debounce?.cancel();
+        channel?.unsubscribe();
+        controller.close();
+      },
+    );
+
+    return controller.stream;
+  }
+
   static String? _detectQrExt(Uint8List bytes) {
     if (bytes.length >= 3 &&
         bytes[0] == 0xFF &&
@@ -501,7 +635,26 @@ class LocalPreviewFundRepository implements FundRepository {
   final Map<String, String> _inviteHashes = {};
   final Map<String, String> _inviteCodes = {};
   final Map<String, List<FundMember>> _members = {};
+  final StreamController<void> _changes = StreamController<void>.broadcast();
   int _seq = 0;
+
+  @override
+  Stream<List<Fund>> watchMyFunds() async* {
+    yield await listMyFunds();
+    await for (final _ in _changes.stream) {
+      yield await listMyFunds();
+    }
+  }
+
+  @override
+  Stream<FundDetail> watchFundDetail(String fundId) async* {
+    yield await getFundDetail(fundId);
+    await for (final _ in _changes.stream) {
+      if (_funds.containsKey(fundId)) {
+        yield await getFundDetail(fundId);
+      }
+    }
+  }
 
   String _nextId(String prefix) => '$prefix-${++_seq}';
 
@@ -684,6 +837,7 @@ class LocalPreviewFundRepository implements FundRepository {
       allocatedShares: target.requestedShares,
       acceptedRulesAt: target.acceptedRulesAt,
     );
+    _emitChange();
   }
 
   @override
@@ -710,6 +864,7 @@ class LocalPreviewFundRepository implements FundRepository {
       allocatedShares: 0,
       acceptedRulesAt: target.acceptedRulesAt,
     );
+    _emitChange();
   }
 
   @override
@@ -1124,4 +1279,8 @@ class LocalPreviewFundRepository implements FundRepository {
 
   @override
   Future<String?> getHostQrSignedUrl(String qrPath) async => null;
+
+  void _emitChange() {
+    if (!_changes.isClosed) _changes.add(null);
+  }
 }

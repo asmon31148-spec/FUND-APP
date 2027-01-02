@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:mandli/data/repositories/fund_repository.dart';
 import 'package:mandli/domain/models/fund.dart';
@@ -20,6 +22,7 @@ class FundLobbyViewModel extends ChangeNotifier {
 
   final FundRepository _fundRepository;
   final String fundId;
+  StreamSubscription<FundDetail>? _subscription;
 
   FundDetail? _detail;
   FundDetail? get detail => _detail;
@@ -35,6 +38,44 @@ class FundLobbyViewModel extends ChangeNotifier {
 
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
+
+  void startWatching() {
+    _subscription?.cancel();
+    if (_detail == null) {
+      _isLoading = true;
+    }
+    _errorMessage = null;
+    notifyListeners();
+
+    _subscription = _fundRepository
+        .watchFundDetail(fundId)
+        .listen(
+          (fresh) {
+            _detail = fresh;
+            _memoryCache['${identityHashCode(_fundRepository)}:$fundId'] =
+                fresh;
+            _inviteCode ??= fresh.latestInviteCode;
+            _isLoading = false;
+            _errorMessage = null;
+            notifyListeners();
+          },
+          onError: (_) {
+            _isLoading = false;
+            if (_detail == null) {
+              _errorMessage = 'Could not load fund details.';
+            }
+            notifyListeners();
+          },
+        );
+  }
+
+  void reconnect() => startWatching();
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
 
   Future<void> load() async {
     if (_detail == null) {

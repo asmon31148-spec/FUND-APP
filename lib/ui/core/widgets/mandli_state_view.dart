@@ -362,49 +362,85 @@ class FundLedgerSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return _SkeletonPulse(
       builder: (context, boneColor) {
-        return SingleChildScrollView(
-          physics: const NeverScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  _bone(boneColor, 82, 32, radius: 16),
-                  const SizedBox(width: 8),
-                  _bone(boneColor, 82, 32, radius: 16),
-                  const SizedBox(width: 8),
-                  _bone(boneColor, 82, 32, radius: 16),
-                ],
-              ),
-              const SizedBox(height: 28),
-              Container(
-                width: 186,
-                height: 186,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: boneColor, width: 18),
+        return Column(
+          children: [
+            SizedBox(
+              height: 46,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 6,
                 ),
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _bone(boneColor, 76, 26),
-                      const SizedBox(height: 6),
-                      _bone(boneColor, 64, 13),
-                    ],
-                  ),
+                child: Row(
+                  children: [
+                    _bone(boneColor, 82, 34, radius: 16),
+                    const SizedBox(width: 8),
+                    _bone(boneColor, 82, 34, radius: 16),
+                    const SizedBox(width: 8),
+                    _bone(boneColor, 82, 34, radius: 16),
+                  ],
                 ),
               ),
-              const SizedBox(height: 24),
-              _bone(boneColor, 175, 18),
-              const SizedBox(height: 8),
-              _bone(boneColor, 130, 14),
-              const SizedBox(height: 12),
-              _bone(boneColor, 110, 26, radius: 20),
-              const SizedBox(height: 28),
-              _bone(boneColor, double.infinity, 48, radius: 24),
-            ],
-          ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                child: Column(
+                  children: [
+                    const SizedBox(height: 8),
+                    Container(
+                      width: 190,
+                      height: 190,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: boneColor, width: 18),
+                      ),
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _bone(boneColor, 76, 26),
+                            const SizedBox(height: 6),
+                            _bone(boneColor, 68, 13),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    _bone(boneColor, 175, 18),
+                    const SizedBox(height: 6),
+                    _bone(boneColor, 130, 14),
+                    const SizedBox(height: 10),
+                    _bone(boneColor, 110, 26, radius: 20),
+                    const SizedBox(height: 20),
+                    const Divider(),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 24,
+                            height: 24,
+                            decoration: BoxDecoration(
+                              color: boneColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(child: _bone(boneColor, 140, 15)),
+                          _bone(boneColor, 58, 17),
+                        ],
+                      ),
+                    ),
+                    const Divider(),
+                    const SizedBox(height: 16),
+                    _bone(boneColor, double.infinity, 48, radius: 24),
+                  ],
+                ),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -419,66 +455,81 @@ class FundLobbySkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return _SkeletonPulse(
       builder: (context, boneColor) {
-        return SingleChildScrollView(
+        return ListView(
           physics: const NeverScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _bone(boneColor, 86, 26, radius: 20),
-              const SizedBox(height: 10),
-              _bone(boneColor, 240, 15),
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: MandliColors.surface,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: MandliColors.divider),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _bone(boneColor, 86, 26, radius: 20),
+                  const SizedBox(height: 8),
+                  _bone(boneColor, 240, 15),
+                  const SizedBox(height: 6),
+                  _bone(boneColor, 180, 18),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Divider(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _bone(boneColor, 90, 13),
+                        const SizedBox(height: 6),
+                        _bone(boneColor, 140, 22),
+                      ],
+                    ),
+                  ),
+                  _bone(boneColor, 68, 32, radius: 16),
+                ],
+              ),
+            ),
+            const Divider(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+              child: _bone(boneColor, 100, 16),
+            ),
+            for (var i = 0; i < 3; i++) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: [
-                    _bone(boneColor, 110, 13),
-                    const SizedBox(height: 10),
-                    _bone(boneColor, 160, 26),
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: boneColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _bone(boneColor, 130, 15),
+                          const SizedBox(height: 6),
+                          _bone(boneColor, 175, 13),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
-              _bone(boneColor, 130, 16),
-              const SizedBox(height: 12),
-              for (var i = 0; i < 3; i++) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  decoration: BoxDecoration(
-                    color: MandliColors.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: MandliColors.divider),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: boneColor,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(child: _bone(boneColor, 140, 15)),
-                      _bone(boneColor, 56, 20, radius: 12),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-              ],
+              const Divider(),
             ],
-          ),
+          ],
         );
       },
     );

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -17,6 +18,7 @@ class FundListViewModel extends ChangeNotifier {
   static final Map<int, List<Fund>> _memoryCacheByRepo = {};
 
   final FundRepository _fundRepository;
+  StreamSubscription<List<Fund>>? _subscription;
 
   List<Fund> _funds = const [];
   List<Fund> get funds => _funds;
@@ -29,6 +31,46 @@ class FundListViewModel extends ChangeNotifier {
 
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
+
+  Future<void> startWatching() async {
+    _subscription?.cancel();
+    if (_funds.isEmpty) {
+      final diskCached = await _readDiskCache();
+      if (diskCached.isNotEmpty) {
+        _funds = diskCached;
+        _memoryCacheByRepo[identityHashCode(_fundRepository)] = diskCached;
+        notifyListeners();
+      } else {
+        _isLoading = true;
+        notifyListeners();
+      }
+    }
+    _errorMessage = null;
+
+    _subscription = _fundRepository.watchMyFunds().listen(
+      (fresh) async {
+        _funds = fresh;
+        _memoryCacheByRepo[identityHashCode(_fundRepository)] = fresh;
+        _isLoading = false;
+        _errorMessage = null;
+        notifyListeners();
+        await _writeDiskCache(fresh);
+      },
+      onError: (_) {
+        _isLoading = false;
+        _errorMessage = 'Could not load your funds. Pull to refresh.';
+        notifyListeners();
+      },
+    );
+  }
+
+  void reconnect() => startWatching();
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
 
   Future<void> loadFunds() async {
     // Show cached funds immediately (memory first, then SharedPreferences),

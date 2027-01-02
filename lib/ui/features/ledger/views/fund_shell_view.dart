@@ -219,7 +219,7 @@ class _FundShellViewState extends State<FundShellView>
                       };
 
                 final showCycleBar =
-                    (_tabIndex == 0 || _tabIndex == 1 || _tabIndex == 3) &&
+                    (_tabIndex == 0 || _tabIndex == 1) &&
                     snapshot.cycles.length > 1;
 
                 return Column(
